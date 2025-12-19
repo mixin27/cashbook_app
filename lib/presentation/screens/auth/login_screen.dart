@@ -98,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (success) {
         // Navigation is handled automatically by go_router redirect
-        context.go(AppRouter.home);
+        context.go(AppRouter.books);
       } else {
         setState(() {
           _errorMessage = 'Sign in was cancelled';

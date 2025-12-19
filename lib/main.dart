@@ -8,6 +8,8 @@ import 'data/database/app_database.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/books_repository.dart';
 import 'data/repositories/categories_repository.dart';
+import 'data/repositories/contacts_repository.dart';
+import 'data/repositories/payment_modes_repository.dart';
 import 'data/repositories/transactions_repository.dart';
 import 'data/services/firebase_auth_service.dart';
 import 'data/services/local_auth_service.dart';
@@ -35,6 +37,8 @@ void main() async {
 
   final transactionsRepository = TransactionsRepository(database: database);
   final categoriesRepository = CategoriesRepository(database: database);
+  final paymentModesRepository = PaymentModesRepository(database: database);
+  final contactsRepository = ContactsRepository(database: database);
 
   runApp(
     MyApp(
@@ -42,6 +46,8 @@ void main() async {
       booksRepository: booksRepository,
       transactionsRepository: transactionsRepository,
       categoriesRepository: categoriesRepository,
+      paymentModesRepository: paymentModesRepository,
+      contactsRepository: contactsRepository,
       database: database,
     ),
   );
@@ -52,6 +58,8 @@ class MyApp extends StatelessWidget {
   final BooksRepository booksRepository;
   final TransactionsRepository transactionsRepository;
   final CategoriesRepository categoriesRepository;
+  final PaymentModesRepository paymentModesRepository;
+  final ContactsRepository contactsRepository;
   final AppDatabase database;
 
   const MyApp({
@@ -60,6 +68,8 @@ class MyApp extends StatelessWidget {
     required this.booksRepository,
     required this.transactionsRepository,
     required this.categoriesRepository,
+    required this.paymentModesRepository,
+    required this.contactsRepository,
     required this.database,
   });
 
@@ -76,6 +86,8 @@ class MyApp extends StatelessWidget {
         Provider<BooksRepository>.value(value: booksRepository),
         Provider<TransactionsRepository>.value(value: transactionsRepository),
         Provider<CategoriesRepository>.value(value: categoriesRepository),
+        Provider<PaymentModesRepository>.value(value: paymentModesRepository),
+        Provider<ContactsRepository>.value(value: contactsRepository),
       ],
       child: Consumer2<ThemeProvider, AuthProvider>(
         builder: (context, themeProvider, authProvider, _) {

@@ -1,3 +1,4 @@
+import 'package:cashbook_app/core/router/app_router.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -5,8 +6,6 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/date_formatter.dart';
 import '../../../data/repositories/books_repository.dart';
-import '../categories/categories_list_screen.dart';
-import '../reports/export_screen.dart';
 import 'book_detail_view_model.dart';
 
 class BookDetailScreen extends StatefulWidget {
@@ -41,15 +40,6 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Book Details'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit),
-            onPressed: () => _navigateToEditBook(context),
-          ),
-        ],
-      ),
       body: ListenableBuilder(
         listenable: _viewModel,
         builder: (context, _) {
@@ -228,13 +218,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                         'Categories',
                         'Manage income and expense categories',
                         Icons.category,
-                        () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                CategoriesListScreen(bookId: widget.bookId),
-                          ),
-                        ),
+                        () => context.goToCategoriesList(widget.bookId),
                       ),
                       _buildActionCard(
                         context,
@@ -269,14 +253,9 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                         'Reports',
                         'View detailed reports and export',
                         Icons.analytics,
-                        () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ExportScreen(
-                              bookId: widget.bookId,
-                              bookName: book.name,
-                            ),
-                          ),
+                        () => context.goToBookReports(
+                          widget.bookId,
+                          _viewModel.book!.name,
                         ),
                       ),
                     ],
@@ -444,9 +423,5 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         ),
       ),
     );
-  }
-
-  void _navigateToEditBook(BuildContext context) {
-    context.push('/book/${widget.bookId}/edit');
   }
 }

@@ -43,7 +43,7 @@ class _TransactionsListScreenState extends State<TransactionsListScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Transactions'),
+        // title: const Text('Transactions'),
         actions: [
           ListenableBuilder(
             listenable: _viewModel,

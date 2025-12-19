@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/repositories/books_repository.dart';
@@ -176,7 +177,7 @@ class _EditBookScreenState extends State<EditBookScreen> {
   Future<void> _saveBook() async {
     final success = await _viewModel.updateBook();
     if (success && mounted) {
-      Navigator.pop(context, true);
+      context.pop(true);
     }
   }
 }

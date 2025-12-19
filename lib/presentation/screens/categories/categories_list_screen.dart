@@ -1,12 +1,11 @@
+import 'package:cashbook_app/core/router/app_router.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../data/models/category_model.dart';
 import '../../../data/repositories/categories_repository.dart';
-import 'add_category_screen.dart';
 import 'categories_list_view_model.dart';
-import 'edit_category_screen.dart';
 
 class CategoriesListScreen extends StatefulWidget {
   final String bookId;
@@ -137,24 +136,11 @@ class _CategoriesListScreenState extends State<CategoriesListScreen> {
   }
 
   void _navigateToAddCategory() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AddCategoryScreen(
-          bookId: widget.bookId,
-          initialType: _viewModel.selectedType,
-        ),
-      ),
-    );
+    context.goToAddCategory(widget.bookId, _viewModel.selectedType);
   }
 
   void _navigateToEditCategory(CategoryModel category) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => EditCategoryScreen(categoryId: category.id),
-      ),
-    );
+    context.goToAddCategory(widget.bookId, category.id);
   }
 
   Future<void> _deleteCategory(CategoryModel category) async {

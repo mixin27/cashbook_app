@@ -1,3 +1,4 @@
+import 'package:cashbook_app/core/router/app_router.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -169,11 +170,11 @@ class _BooksListScreenState extends State<BooksListScreen> {
   }
 
   void _navigateToCreateBook(BuildContext context) {
-    context.push('/create');
+    context.goToCreateBook();
   }
 
   void _navigateToBookDetail(BuildContext context, BookModel book) {
-    context.push('/book/${book.id}');
+    context.push('/book/${book.id}?bookName=${book.name}');
   }
 
   void _archiveBook(BuildContext context, BookModel book) async {
