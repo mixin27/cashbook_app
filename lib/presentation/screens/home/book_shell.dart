@@ -32,7 +32,7 @@ class _BookShellState extends State<BookShell> {
 
     switch (index) {
       case 0:
-        context.go('/book/${widget.bookId}');
+        context.go('/book/${widget.bookId}?bookName=${widget.bookName}');
         break;
       case 1:
         context.go('/book/${widget.bookId}/transactions');
@@ -88,7 +88,7 @@ class _BookShellState extends State<BookShell> {
           IconButton(
             icon: const Icon(Icons.search),
             onPressed: () {
-              // todo(mixin27): Implement search
+              context.go('/book/${widget.bookId}/search'); // Navigate to search
             },
           ),
           IconButton(
@@ -151,7 +151,9 @@ class _BookShellState extends State<BookShell> {
               title: const Text('Edit Book'),
               onTap: () {
                 Navigator.pop(context);
-                context.go('/book/${widget.bookId}/edit');
+                context.go(
+                  '/book/${widget.bookId}/edit?bookName=${widget.bookName}',
+                );
               },
             ),
             ListTile(

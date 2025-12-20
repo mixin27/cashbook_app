@@ -1,580 +1,507 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/constants/app_constants.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/utils/date_formatter.dart';
+import '../../../core/router/app_router.dart';
 import '../../../data/models/transaction_filter.dart';
 import '../../../data/models/transaction_model.dart';
+import '../../../data/repositories/search_repository.dart';
 import '../../../data/repositories/transactions_repository.dart';
-import '../../widgets/transaction_filter_sheet.dart';
+import '../../widgets/transaction_cards.dart';
+import '../../widgets/transaction_filter_bottom_sheet.dart';
 import 'transactions_list_view_model.dart';
 
-class TransactionsListScreen extends StatefulWidget {
+class TransactionsListScreen extends StatelessWidget {
   final String bookId;
 
   const TransactionsListScreen({super.key, required this.bookId});
 
   @override
-  State<TransactionsListScreen> createState() => _TransactionsListScreenState();
-}
-
-class _TransactionsListScreenState extends State<TransactionsListScreen> {
-  late TransactionsListViewModel _viewModel;
-
-  @override
-  void initState() {
-    super.initState();
-    final transactionsRepository = context.read<TransactionsRepository>();
-    _viewModel = TransactionsListViewModel(
-      transactionsRepository: transactionsRepository,
-      bookId: widget.bookId,
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (context) => TransactionsListViewModel(
+            repository: context.read<TransactionsRepository>(),
+            searchRepository: context.read<SearchRepository>(),
+            bookId: bookId,
+          ),
+        ),
+      ],
+      child: const _TransactionsListView(),
     );
   }
+}
+
+class _TransactionsListView extends StatefulWidget {
+  const _TransactionsListView();
+
+  @override
+  State<_TransactionsListView> createState() => _TransactionsListViewState();
+}
+
+class _TransactionsListViewState extends State<_TransactionsListView> {
+  final _searchController = TextEditingController();
+  bool _isSearching = false;
 
   @override
   void dispose() {
-    _viewModel.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final viewModel = context.watch<TransactionsListViewModel>();
+
     return Scaffold(
-      appBar: AppBar(
-        // title: const Text('Transactions'),
-        actions: [
-          ListenableBuilder(
-            listenable: _viewModel,
-            builder: (context, _) {
-              return Stack(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.filter_list),
-                    tooltip: 'Filter',
-                    onPressed: _showFilterSheet,
-                  ),
-                  if (_viewModel.hasActiveFilters)
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.error,
-                          shape: BoxShape.circle,
-                        ),
-                        constraints: const BoxConstraints(
-                          minWidth: 16,
-                          minHeight: 16,
-                        ),
-                        child: Text(
-                          '${_viewModel.activeFilterCount}',
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.onError,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
-      body: ListenableBuilder(
-        listenable: _viewModel,
-        builder: (context, _) {
-          if (_viewModel.transactionsStream == null) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          return Column(
-            children: [
-              // Active Filters Chip Bar
-              if (_viewModel.hasActiveFilters) _buildActiveFiltersBar(),
-
-              // Transactions List
-              Expanded(
-                child: StreamBuilder<List<TransactionWithDetails>>(
-                  stream: _viewModel.transactionsStream,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-
-                    if (snapshot.hasError) {
-                      return Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.error_outline, size: 48),
-                            const SizedBox(height: 16),
-                            Text('Error: ${snapshot.error}'),
-                          ],
-                        ),
-                      );
-                    }
-
-                    final transactions = snapshot.data ?? [];
-
-                    if (transactions.isEmpty) {
-                      return Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.receipt_long_outlined,
-                              size: 64,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.primary.withValues(alpha: 0.5),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              _viewModel.hasActiveFilters
-                                  ? 'No transactions match filters'
-                                  : 'No transactions yet',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _viewModel.hasActiveFilters
-                                  ? 'Try adjusting your filters'
-                                  : 'Add your first transaction to get started',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                            if (!_viewModel.hasActiveFilters) ...[
-                              const SizedBox(height: 24),
-                              ElevatedButton.icon(
-                                onPressed: _navigateToAddTransaction,
-                                icon: const Icon(Icons.add),
-                                label: const Text('Add Transaction'),
-                              ),
-                            ],
-                          ],
-                        ),
-                      );
-                    }
-
-                    final totals = _viewModel.calculateTotals(transactions);
-
-                    return Column(
-                      children: [
-                        _buildSummaryCard(totals),
-                        Expanded(
-                          child: ListView.builder(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: transactions.length,
-                            itemBuilder: (context, index) {
-                              final item = transactions[index];
-                              return _TransactionCard(
-                                transaction: item,
-                                onTap: () => _navigateToTransactionDetail(item),
-                                onDelete: () => _deleteTransaction(item),
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _navigateToAddTransaction,
-        icon: const Icon(Icons.add),
-        label: const Text('Add'),
-      ),
-    );
-  }
-
-  Widget _buildActiveFiltersBar() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Row(
+      body: Column(
         children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  const Icon(Icons.filter_alt, size: 16),
-                  const SizedBox(width: 8),
-                  ..._buildFilterChips(),
-                ],
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: _viewModel.clearFilters,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-            ),
-            child: const Text('Clear All'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _buildFilterChips() {
-    final chips = <Widget>[];
-    final filters = _viewModel.filters;
-
-    if (filters.type != null) {
-      chips.add(
-        _buildChip(
-          filters.type == AppConstants.transactionTypeIncome
-              ? 'Income'
-              : 'Expense',
-          () => _viewModel.applyFilters(filters.copyWith(clearType: true)),
-        ),
-      );
-    }
-
-    if (filters.categoryId != null) {
-      final categoryName = _viewModel.getCategoryName(filters.categoryId!);
-      if (categoryName != null) {
-        chips.add(
-          _buildChip(
-            categoryName,
-            () =>
-                _viewModel.applyFilters(filters.copyWith(clearCategory: true)),
-          ),
-        );
-      }
-    }
-
-    if (filters.paymentModeId != null) {
-      final modeName = _viewModel.getPaymentModeName(filters.paymentModeId!);
-      if (modeName != null) {
-        chips.add(
-          _buildChip(
-            modeName,
-            () => _viewModel.applyFilters(
-              filters.copyWith(clearPaymentMode: true),
-            ),
-          ),
-        );
-      }
-    }
-
-    if (filters.startDate != null || filters.endDate != null) {
-      final dateText = filters.startDate != null && filters.endDate != null
-          ? '${DateFormatter.format(filters.startDate!)} - ${DateFormatter.format(filters.endDate!)}'
-          : filters.startDate != null
-          ? 'From ${DateFormatter.format(filters.startDate!)}'
-          : 'To ${DateFormatter.format(filters.endDate!)}';
-      chips.add(
-        _buildChip(
-          dateText,
-          () => _viewModel.applyFilters(filters.copyWith(clearDateRange: true)),
-        ),
-      );
-    }
-
-    return chips;
-  }
-
-  Widget _buildChip(String label, VoidCallback onDeleted) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Chip(
-        label: Text(label),
-        onDeleted: onDeleted,
-        deleteIcon: const Icon(Icons.close, size: 16),
-      ),
-    );
-  }
-
-  Widget _buildSummaryCard(Map<String, double> totals) {
-    return Card(
-      margin: const EdgeInsets.all(16),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Expanded(
-              child: _buildTotalItem(
-                'Income',
-                totals['income']!,
-                AppTheme.incomeColor,
-                Icons.arrow_upward,
-              ),
-            ),
-            Container(
-              width: 1,
-              height: 40,
-              color: Theme.of(context).dividerColor,
-            ),
-            Expanded(
-              child: _buildTotalItem(
-                'Expense',
-                totals['expense']!,
-                AppTheme.expenseColor,
-                Icons.arrow_downward,
-              ),
-            ),
-            Container(
-              width: 1,
-              height: 40,
-              color: Theme.of(context).dividerColor,
-            ),
-            Expanded(
-              child: _buildTotalItem(
-                'Balance',
-                totals['balance']!,
-                totals['balance']! >= 0
-                    ? AppTheme.incomeColor
-                    : AppTheme.expenseColor,
-                totals['balance']! >= 0
-                    ? Icons.trending_up
-                    : Icons.trending_down,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTotalItem(
-    String label,
-    double amount,
-    Color color,
-    IconData icon,
-  ) {
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 4),
-            Text(label, style: Theme.of(context).textTheme.bodySmall),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          amount.toStringAsFixed(2),
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: color,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _navigateToAddTransaction() {
-    context.push('/book/${widget.bookId}/transactions/add');
-  }
-
-  void _navigateToTransactionDetail(TransactionWithDetails item) {
-    context.push('/book/${widget.bookId}/transactions/${item.transaction.id}');
-  }
-
-  Future<void> _deleteTransaction(TransactionWithDetails item) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Transaction'),
-        content: Text(
-          'Are you sure you want to delete this ${item.transaction.type}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(context).colorScheme.error,
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && mounted) {
-      try {
-        await _viewModel.deleteTransaction(item.transaction.id);
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Transaction deleted')));
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Failed to delete: $e'),
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-          );
-        }
-      }
-    }
-  }
-
-  Future<void> _showFilterSheet() async {
-    final result = await showModalBottomSheet<TransactionFilters>(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) => TransactionFilterSheet(
-        currentFilters: _viewModel.filters,
-        categories: _viewModel.allCategories,
-        paymentModes: _viewModel.allPaymentModes,
-      ),
-    );
-
-    if (result != null) {
-      _viewModel.applyFilters(result);
-    }
-  }
-}
-
-// Transaction Card Widget (same as before)
-class _TransactionCard extends StatelessWidget {
-  final TransactionWithDetails transaction;
-  final VoidCallback onTap;
-  final VoidCallback onDelete;
-
-  const _TransactionCard({
-    required this.transaction,
-    required this.onTap,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isIncome =
-        transaction.transaction.type == AppConstants.transactionTypeIncome;
-    final color = isIncome ? AppTheme.incomeColor : AppTheme.expenseColor;
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: Color(
-                    transaction.category.color,
-                  ).withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Center(
-                  child: Text(
-                    transaction.category.icon,
-                    style: const TextStyle(fontSize: 24),
+          // Search and filter bar
+          Container(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                // Search field
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      hintText: 'Search transactions...',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _isSearching
+                          ? IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: () {
+                                _searchController.clear();
+                                viewModel.clearSearch();
+                                setState(() {
+                                  _isSearching = false;
+                                });
+                              },
+                            )
+                          : null,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
+                    onChanged: (value) {
+                      setState(() {
+                        _isSearching = value.isNotEmpty;
+                      });
+                      viewModel.setSearchQuery(value);
+                    },
                   ),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      transaction.transaction.description,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Text(
-                          transaction.category.name,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
+                const SizedBox(width: 8),
 
-                        // const Text(' • '),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      spacing: 2,
-                      children: [
-                        Text(
-                          transaction.paymentMode.icon,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        Text(
-                          ' ${transaction.paymentMode.name}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      DateFormatter.formatRelative(
-                        transaction.transaction.date,
+                // Filter button
+                Badge(
+                  label: Text('${viewModel.filters.activeFilterCount}'),
+                  isLabelVisible: viewModel.filters.hasActiveFilters,
+                  child: IconButton.filledTonal(
+                    icon: const Icon(Icons.filter_list),
+                    onPressed: () => _showFilterSheet(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Active filters chips
+          if (viewModel.filters.hasActiveFilters)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    if (viewModel.filters.type != null)
+                      _FilterChip(
+                        label:
+                            viewModel.filters.type ==
+                                AppConstants.transactionTypeIncome
+                            ? 'Income'
+                            : 'Expense',
+                        onDeleted: () {
+                          viewModel.setFilters(
+                            viewModel.filters.copyWith(clearType: true),
+                          );
+                        },
                       ),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    if (viewModel.filters.categoryIds?.isNotEmpty == true)
+                      _FilterChip(
+                        label:
+                            '${viewModel.filters.categoryIds!.length} Categories',
+                        onDeleted: () {
+                          viewModel.setFilters(
+                            viewModel.filters.copyWith(clearCategories: true),
+                          );
+                        },
                       ),
+                    if (viewModel.filters.paymentModeIds?.isNotEmpty == true)
+                      _FilterChip(
+                        label:
+                            '${viewModel.filters.paymentModeIds!.length} Payment Modes',
+                        onDeleted: () {
+                          viewModel.setFilters(
+                            viewModel.filters.copyWith(clearPaymentModes: true),
+                          );
+                        },
+                      ),
+                    if (viewModel.filters.contactIds?.isNotEmpty == true)
+                      _FilterChip(
+                        label:
+                            '${viewModel.filters.contactIds!.length} Contacts',
+                        onDeleted: () {
+                          viewModel.setFilters(
+                            viewModel.filters.copyWith(clearContacts: true),
+                          );
+                        },
+                      ),
+                    if (viewModel.filters.startDate != null ||
+                        viewModel.filters.endDate != null)
+                      _FilterChip(
+                        label: 'Date Range',
+                        onDeleted: () {
+                          viewModel.setFilters(
+                            viewModel.filters.copyWith(clearDateRange: true),
+                          );
+                        },
+                      ),
+                    if (viewModel.filters.minAmount != null ||
+                        viewModel.filters.maxAmount != null)
+                      _FilterChip(
+                        label: 'Amount Range',
+                        onDeleted: () {
+                          viewModel.setFilters(
+                            viewModel.filters.copyWith(clearAmountRange: true),
+                          );
+                        },
+                      ),
+                    TextButton.icon(
+                      icon: const Icon(Icons.clear_all, size: 18),
+                      label: const Text('Clear All'),
+                      onPressed: () => viewModel.clearFilters(),
                     ),
                   ],
                 ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '${isIncome ? '+' : '-'}${transaction.transaction.amount.toStringAsFixed(2)}',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: color,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_vert, size: 20),
-                    onSelected: (value) {
-                      if (value == 'delete') {
-                        onDelete();
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Row(
-                          children: [
-                            Icon(Icons.delete, size: 20),
-                            SizedBox(width: 12),
-                            Text('Delete'),
-                          ],
+            ),
+
+          // Transactions list
+          Expanded(
+            child: StreamBuilder<List<TransactionWithDetails>>(
+              stream: viewModel.watchTransactions(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          size: 48,
+                          color: Colors.red,
                         ),
+                        const SizedBox(height: 16),
+                        Text('Error: ${snapshot.error}'),
+                      ],
+                    ),
+                  );
+                }
+
+                final transactions = snapshot.data ?? [];
+
+                if (transactions.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          _isSearching || viewModel.filters.hasActiveFilters
+                              ? Icons.search_off
+                              : Icons.receipt_long_outlined,
+                          size: 64,
+                          color: Colors.grey[400],
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          _isSearching || viewModel.filters.hasActiveFilters
+                              ? 'No transactions found'
+                              : 'No transactions yet',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _isSearching || viewModel.filters.hasActiveFilters
+                              ? 'Try adjusting your filters'
+                              : 'Tap + to add a transaction',
+                          style: TextStyle(color: Colors.grey[600]),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return Column(
+                  children: [
+                    // Summary card
+                    FutureBuilder<Map<String, double>>(
+                      future: viewModel.calculateSummary(transactions),
+                      builder: (context, summarySnapshot) {
+                        if (!summarySnapshot.hasData) {
+                          return const SizedBox.shrink();
+                        }
+
+                        final summary = summarySnapshot.data!;
+                        return Container(
+                          margin: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceAround,
+                            children: [
+                              _SummaryItem(
+                                label: 'Income',
+                                amount: summary['income']!,
+                                color: Colors.green,
+                              ),
+                              Container(
+                                width: 1,
+                                height: 40,
+                                color: Colors.grey[300],
+                              ),
+                              _SummaryItem(
+                                label: 'Expense',
+                                amount: summary['expense']!,
+                                color: Colors.red,
+                              ),
+                              Container(
+                                width: 1,
+                                height: 40,
+                                color: Colors.grey[300],
+                              ),
+                              _SummaryItem(
+                                label: 'Balance',
+                                amount: summary['balance']!,
+                                color: summary['balance']! >= 0
+                                    ? Colors.green
+                                    : Colors.red,
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+
+                    // Transaction count
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        children: [
+                          Text(
+                            '${transactions.length} transactions',
+                            style: TextStyle(
+                              color: Colors.grey[600],
+                              fontSize: 14,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            _getSortLabel(viewModel.filters.sortBy),
+                            style: TextStyle(
+                              color: Colors.grey[600],
+                              fontSize: 14,
+                            ),
+                          ),
+                          Icon(
+                            viewModel.filters.sortOrder == SortOrder.descending
+                                ? Icons.arrow_downward
+                                : Icons.arrow_upward,
+                            size: 16,
+                            color: Colors.grey[600],
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ],
-              ),
-            ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Transactions list
+                    Expanded(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        itemCount: transactions.length,
+                        itemBuilder: (context, index) {
+                          final transaction = transactions[index];
+                          return TransactionCardTwoLine(
+                            transaction: transaction,
+                            bookId: viewModel.bookId,
+                            onTap: () {
+                              context.goToTransactionDetail(
+                                viewModel.bookId,
+                                transaction.transaction.id,
+                              );
+                            },
+                          );
+                          // return _TransactionCard(
+                          //   transaction: transaction,
+                          //   bookId: viewModel.bookId,
+                          //   searchQuery: viewModel.searchQuery,
+                          // );
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          _showAddTransactionOptions(context, viewModel.bookId);
+        },
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  String _getSortLabel(TransactionSortBy sortBy) {
+    switch (sortBy) {
+      case TransactionSortBy.date:
+        return 'By Date';
+      case TransactionSortBy.amount:
+        return 'By Amount';
+      case TransactionSortBy.description:
+        return 'By Description';
+      case TransactionSortBy.category:
+        return 'By Category';
+    }
+  }
+
+  void _showAddTransactionOptions(BuildContext context, String bookId) {
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: Colors.green,
+                child: Icon(Icons.add, color: Colors.white),
+              ),
+              title: const Text('Add Income'),
+              onTap: () {
+                Navigator.pop(context);
+                context.goToAddTransaction(
+                  bookId,
+                  type: AppConstants.transactionTypeIncome,
+                );
+              },
+            ),
+            ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: Colors.red,
+                child: Icon(Icons.remove, color: Colors.white),
+              ),
+              title: const Text('Add Expense'),
+              onTap: () {
+                Navigator.pop(context);
+                context.goToAddTransaction(
+                  bookId,
+                  type: AppConstants.transactionTypeExpense,
+                );
+              },
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  Future<void> _showFilterSheet(BuildContext context) async {
+    final viewModel = context.read<TransactionsListViewModel>();
+
+    final result = await showModalBottomSheet<AdvancedTransactionFilters>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => TransactionFilterBottomSheet(
+        bookId: viewModel.bookId,
+        currentFilters: viewModel.filters,
+      ),
+    );
+
+    if (result != null) {
+      viewModel.setFilters(result);
+    }
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  final String label;
+  final VoidCallback onDeleted;
+
+  const _FilterChip({required this.label, required this.onDeleted});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Chip(
+        label: Text(label),
+        deleteIcon: const Icon(Icons.close, size: 18),
+        onDeleted: onDeleted,
+      ),
+    );
+  }
+}
+
+class _SummaryItem extends StatelessWidget {
+  final String label;
+  final double amount;
+  final Color color;
+
+  const _SummaryItem({
+    required this.label,
+    required this.amount,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          amount.toStringAsFixed(2),
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
+        ),
+      ],
     );
   }
 }

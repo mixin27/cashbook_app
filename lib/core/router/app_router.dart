@@ -22,6 +22,7 @@ import '../../presentation/screens/payment_modes/add_payment_mode_screen.dart';
 import '../../presentation/screens/payment_modes/edit_payment_mode_screen.dart';
 import '../../presentation/screens/payment_modes/payment_modes_list_screen.dart';
 import '../../presentation/screens/reports/export_screen.dart';
+import '../../presentation/screens/search/search_screen.dart';
 import '../../presentation/screens/transactions/add_transaction_screen.dart';
 import '../../presentation/screens/transactions/edit_transaction_screen.dart';
 import '../../presentation/screens/transactions/transaction_detail_screen.dart';
@@ -98,9 +99,13 @@ class AppRouter {
               path: '/book/:bookId',
               pageBuilder: (context, state) {
                 final bookId = state.pathParameters['bookId']!;
+                final bookName = state.uri.queryParameters['bookName']!;
                 return NoTransitionPage(
                   key: state.pageKey,
-                  child: BookDashboardScreen(bookId: bookId),
+                  child: BookDashboardScreen(
+                    bookId: bookId,
+                    bookName: bookName,
+                  ),
                 );
               },
               routes: [
@@ -269,6 +274,15 @@ class AppRouter {
                   key: state.pageKey,
                   child: ExportScreen(bookId: bookId, bookName: bookName),
                 );
+              },
+            ),
+
+            // Search
+            GoRoute(
+              path: '/book/:bookId/search',
+              builder: (context, state) {
+                final bookId = state.pathParameters['bookId']!;
+                return SearchScreen(bookId: bookId);
               },
             ),
           ],

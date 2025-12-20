@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/constants/app_constants.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/utils/date_formatter.dart';
 import '../../../data/models/contact_model.dart';
 import '../../../data/models/transaction_model.dart';
 import '../../../data/repositories/contacts_repository.dart';
+import '../../widgets/transaction_cards.dart';
 import 'contacts_view_model.dart';
 
 class ContactDetailScreen extends StatelessWidget {
@@ -259,40 +258,9 @@ class _ContactDetailView extends StatelessWidget {
                           separatorBuilder: (_, _) => const Divider(height: 1),
                           itemBuilder: (context, index) {
                             final item = transactions[index];
-                            return ListTile(
-                              leading: CircleAvatar(
-                                backgroundColor:
-                                    item.transaction.type ==
-                                        AppConstants.transactionTypeIncome
-                                    ? Colors.green.withValues(alpha: 0.2)
-                                    : Colors.red.withValues(alpha: 0.2),
-                                child: Icon(
-                                  item.transaction.type ==
-                                          AppConstants.transactionTypeIncome
-                                      ? Icons.arrow_downward
-                                      : Icons.arrow_upward,
-                                  color:
-                                      item.transaction.type ==
-                                          AppConstants.transactionTypeIncome
-                                      ? Colors.green
-                                      : Colors.red,
-                                ),
-                              ),
-                              title: Text(item.transaction.description),
-                              subtitle: Text(
-                                DateFormatter.format(item.transaction.date),
-                              ),
-                              trailing: Text(
-                                item.transaction.amount.toStringAsFixed(2),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color:
-                                      item.transaction.type ==
-                                          AppConstants.transactionTypeIncome
-                                      ? Colors.green
-                                      : Colors.red,
-                                ),
-                              ),
+                            return TransactionCardMaterial3(
+                              transaction: item,
+                              bookId: contact.bookId,
                               onTap: () {
                                 context.goToTransactionDetail(
                                   contact.bookId,
@@ -311,7 +279,7 @@ class _ContactDetailView extends StatelessWidget {
                         child: Center(
                           child: TextButton(
                             onPressed: () {
-                              // todo(mixin27): Navigate to filtered transactions
+                              context.goToBookTransactions(contact.bookId);
                             },
                             child: const Text('View all transactions'),
                           ),

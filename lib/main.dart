@@ -10,6 +10,7 @@ import 'data/repositories/books_repository.dart';
 import 'data/repositories/categories_repository.dart';
 import 'data/repositories/contacts_repository.dart';
 import 'data/repositories/payment_modes_repository.dart';
+import 'data/repositories/search_repository.dart';
 import 'data/repositories/transactions_repository.dart';
 import 'data/services/firebase_auth_service.dart';
 import 'data/services/local_auth_service.dart';
@@ -39,6 +40,7 @@ void main() async {
   final categoriesRepository = CategoriesRepository(database: database);
   final paymentModesRepository = PaymentModesRepository(database: database);
   final contactsRepository = ContactsRepository(database: database);
+  final searchRepository = SearchRepository(database: database);
 
   runApp(
     MyApp(
@@ -48,6 +50,7 @@ void main() async {
       categoriesRepository: categoriesRepository,
       paymentModesRepository: paymentModesRepository,
       contactsRepository: contactsRepository,
+      searchRepository: searchRepository,
       database: database,
     ),
   );
@@ -60,6 +63,7 @@ class MyApp extends StatelessWidget {
   final CategoriesRepository categoriesRepository;
   final PaymentModesRepository paymentModesRepository;
   final ContactsRepository contactsRepository;
+  final SearchRepository searchRepository;
   final AppDatabase database;
 
   const MyApp({
@@ -70,6 +74,7 @@ class MyApp extends StatelessWidget {
     required this.categoriesRepository,
     required this.paymentModesRepository,
     required this.contactsRepository,
+    required this.searchRepository,
     required this.database,
   });
 
@@ -88,6 +93,7 @@ class MyApp extends StatelessWidget {
         Provider<CategoriesRepository>.value(value: categoriesRepository),
         Provider<PaymentModesRepository>.value(value: paymentModesRepository),
         Provider<ContactsRepository>.value(value: contactsRepository),
+        Provider<SearchRepository>.value(value: searchRepository),
       ],
       child: Consumer2<ThemeProvider, AuthProvider>(
         builder: (context, themeProvider, authProvider, _) {
@@ -98,7 +104,7 @@ class MyApp extends StatelessWidget {
             darkTheme: AppTheme.darkTheme,
             themeMode: themeProvider.themeMode,
             routerConfig: AppRouter.createRouter(
-              authProvider: authProvider,
+            authProvider: authProvider,
               isAuthenticated: authProvider.isAuthenticated,
               userId: authProvider.currentUser?.id,
             ),
