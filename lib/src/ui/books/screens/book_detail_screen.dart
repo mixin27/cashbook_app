@@ -27,7 +27,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       booksRepository: booksRepository,
       bookId: widget.bookId,
     );
-    _viewModel.loadBookDetails();
+    _viewModel.loadBookCommand.execute();
   }
 
   @override
@@ -64,7 +64,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: () => _viewModel.loadBookDetails(),
+                    onPressed: () => _viewModel.loadBookCommand.execute(),
                     child: const Text('Retry'),
                   ),
                 ],
@@ -232,7 +232,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                         'Manage income and expense categories',
                         Icons.category,
                         () {
-                          // context.goToCategoriesList(widget.bookId);
+                          context.push('/books/${widget.bookId}/categories');
                         },
                       ),
                       _buildActionCard(

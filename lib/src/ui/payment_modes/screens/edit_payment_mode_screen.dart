@@ -1,24 +1,88 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/payment_methods/models/payment_mode_model.dart';
 import '../../../data/payment_methods/repositories/payment_modes_repository.dart';
-import '../view_models/payment_modes_view_model.dart';
+import '../../../utils/result.dart';
+import '../view_models/edit_payment_mode_view_model.dart';
 
-class EditPaymentModeScreen extends StatefulWidget {
-  final String paymentModeId;
+class EditPaymentModeScreen extends StatelessWidget {
+  final String bookId;
+  final String? paymentModeId;
 
-  const EditPaymentModeScreen({super.key, required this.paymentModeId});
+  const EditPaymentModeScreen({
+    super.key,
+    required this.bookId,
+    this.paymentModeId,
+  });
 
   @override
-  State<EditPaymentModeScreen> createState() => _EditPaymentModeScreenState();
+  Widget build(BuildContext context) {
+    if (paymentModeId == null) {
+      return ChangeNotifierProvider(
+        create: (context) => EditPaymentModeViewModel(
+          repository: context.read<PaymentModesRepository>(),
+          bookId: bookId,
+          paymentModeId: null,
+        ),
+        child: const _EditPaymentModeScreenContent(isEditing: false),
+      );
+    }
+
+    return FutureBuilder<Result<PaymentModeModel?>>(
+      future: context.read<PaymentModesRepository>().getPaymentModeById(
+        paymentModeId!,
+      ),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final result = snapshot.data;
+        return switch (result) {
+          Ok<PaymentModeModel?>(value: final mode) =>
+            mode != null
+                ? ChangeNotifierProvider(
+                    create: (context) => EditPaymentModeViewModel(
+                      repository: context.read<PaymentModesRepository>(),
+                      bookId: bookId,
+                      paymentModeId: paymentModeId,
+                    )..loadPaymentModeCommand.execute(),
+                    child: const _EditPaymentModeScreenContent(isEditing: true),
+                  )
+                : const Scaffold(
+                    body: Center(child: Text('Payment mode not found')),
+                  ),
+          Error<PaymentModeModel?>() => Scaffold(
+            body: Center(child: Text('Error: ${result.error}')),
+          ),
+          null => const Scaffold(
+            body: Center(child: Text('Error loading payment mode')),
+          ),
+        };
+      },
+    );
+  }
 }
 
-class _EditPaymentModeScreenState extends State<EditPaymentModeScreen> {
+class _EditPaymentModeScreenContent extends StatefulWidget {
+  final bool isEditing;
+  const _EditPaymentModeScreenContent({required this.isEditing});
+
+  @override
+  State<_EditPaymentModeScreenContent> createState() =>
+      _EditPaymentModeScreenContentState();
+}
+
+class _EditPaymentModeScreenContentState
+    extends State<_EditPaymentModeScreenContent> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  String _selectedIcon = '💳';
-  bool _isLoading = true;
-  String? _bookId;
+
+  bool _initialLoad = true;
 
   final List<String> _iconOptions = [
     '💳',
@@ -34,26 +98,6 @@ class _EditPaymentModeScreenState extends State<EditPaymentModeScreen> {
   ];
 
   @override
-  void initState() {
-    super.initState();
-    _loadPaymentMode();
-  }
-
-  Future<void> _loadPaymentMode() async {
-    final repository = context.read<PaymentModesRepository>();
-    final mode = await repository.getPaymentModeById(widget.paymentModeId);
-
-    if (mode != null && mounted) {
-      setState(() {
-        _nameController.text = mode.name;
-        _selectedIcon = mode.icon;
-        _bookId = mode.bookId;
-        _isLoading = false;
-      });
-    }
-  }
-
-  @override
   void dispose() {
     _nameController.dispose();
     super.dispose();
@@ -61,20 +105,48 @@ class _EditPaymentModeScreenState extends State<EditPaymentModeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading || _bookId == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final viewModel = context.watch<EditPaymentModeViewModel>();
+
+    if (widget.isEditing &&
+        _initialLoad &&
+        !viewModel.loadPaymentModeCommand.running &&
+        !viewModel.loadPaymentModeCommand.error) {
+      if (viewModel.name.isNotEmpty) _nameController.text = viewModel.name;
+      _initialLoad = false;
     }
 
-    return ChangeNotifierProvider(
-      create: (context) => PaymentModesViewModel(
-        repository: context.read<PaymentModesRepository>(),
-        bookId: _bookId!,
+    // Error handling for save
+    if (viewModel.savePaymentModeCommand.error) {
+      final result = viewModel.savePaymentModeCommand.result;
+      // Cast to Error to access error property
+      final errorInfo = result is Error ? result.error : 'Unknown error';
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $errorInfo')));
+        viewModel.savePaymentModeCommand.clearResult();
+      });
+    }
+
+    if (viewModel.savePaymentModeCommand.completed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          viewModel.savePaymentModeCommand.clearResult();
+          context.pop();
+        }
+      });
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.isEditing ? 'Edit Payment Mode' : 'Add Payment Mode',
+        ),
       ),
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Edit Payment Mode')),
-        body: Consumer<PaymentModesViewModel>(
-          builder: (context, viewModel, _) {
-            return Form(
+      body: viewModel.loadPaymentModeCommand.running
+          ? const Center(child: CircularProgressIndicator())
+          : Form(
               key: _formKey,
               child: ListView(
                 padding: const EdgeInsets.all(16),
@@ -85,6 +157,7 @@ class _EditPaymentModeScreenState extends State<EditPaymentModeScreen> {
                       labelText: 'Name',
                       border: OutlineInputBorder(),
                     ),
+                    onChanged: viewModel.setName,
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
                         return 'Please enter a name';
@@ -99,12 +172,10 @@ class _EditPaymentModeScreenState extends State<EditPaymentModeScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: _iconOptions.map((icon) {
-                      final isSelected = icon == _selectedIcon;
+                      final isSelected = icon == viewModel.icon;
                       return InkWell(
                         onTap: () {
-                          setState(() {
-                            _selectedIcon = icon;
-                          });
+                          viewModel.setIcon(icon);
                         },
                         child: Container(
                           width: 60,
@@ -130,10 +201,14 @@ class _EditPaymentModeScreenState extends State<EditPaymentModeScreen> {
                   ),
                   const SizedBox(height: 32),
                   FilledButton(
-                    onPressed: viewModel.isLoading
+                    onPressed: viewModel.savePaymentModeCommand.running
                         ? null
-                        : () => _save(context),
-                    child: viewModel.isLoading
+                        : () {
+                            if (_formKey.currentState!.validate()) {
+                              viewModel.savePaymentModeCommand.execute();
+                            }
+                          },
+                    child: viewModel.savePaymentModeCommand.running
                         ? const SizedBox(
                             height: 20,
                             width: 20,
@@ -143,34 +218,7 @@ class _EditPaymentModeScreenState extends State<EditPaymentModeScreen> {
                   ),
                 ],
               ),
-            );
-          },
-        ),
-      ),
+            ),
     );
-  }
-
-  Future<void> _save(BuildContext context) async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final viewModel = context.read<PaymentModesViewModel>();
-
-    try {
-      await viewModel.updatePaymentMode(
-        paymentModeId: widget.paymentModeId,
-        name: _nameController.text.trim(),
-        icon: _selectedIcon,
-      );
-
-      if (context.mounted) {
-        Navigator.pop(context);
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.toString())));
-      }
-    }
   }
 }

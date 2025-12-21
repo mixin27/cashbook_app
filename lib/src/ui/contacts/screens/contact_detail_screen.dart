@@ -5,8 +5,9 @@ import 'package:provider/provider.dart';
 import '../../../data/contacts/models/contact_model.dart';
 import '../../../data/contacts/repositories/contacts_repository.dart';
 import '../../../data/transactions/models/transaction_model.dart';
+import '../../../utils/result.dart' as res;
 import '../../core/ui/transaction/transaction_cards.dart';
-import '../view_models/contacts_view_model.dart';
+import '../view_models/contact_detail_view_model.dart';
 
 class ContactDetailScreen extends StatelessWidget {
   final String contactId;
@@ -15,7 +16,7 @@ class ContactDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<ContactModel?>(
+    return FutureBuilder<res.Result<ContactModel?>>(
       future: context.read<ContactsRepository>().getContactById(contactId),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -24,22 +25,32 @@ class ContactDetailScreen extends StatelessWidget {
           );
         }
 
-        if (!snapshot.hasData || snapshot.data == null) {
-          return Scaffold(
-            appBar: AppBar(title: const Text('Contact')),
-            body: const Center(child: Text('Contact not found')),
+        final result = snapshot.data;
+        if (result == null) {
+          return const Scaffold(
+            body: Center(child: Text('Error loading contact')),
           );
         }
 
-        final contact = snapshot.data!;
-
-        return ChangeNotifierProvider(
-          create: (context) => ContactsViewModel(
-            repository: context.read<ContactsRepository>(),
-            bookId: contact.bookId,
+        return switch (result) {
+          res.Ok<ContactModel?>(value: final contact) =>
+            contact != null
+                ? ChangeNotifierProvider(
+                    create: (context) => ContactDetailViewModel(
+                      repository: context.read<ContactsRepository>(),
+                      contactId: contact.id,
+                    ),
+                    child: _ContactDetailView(contact: contact),
+                  )
+                : Scaffold(
+                    appBar: AppBar(title: const Text('Contact')),
+                    body: const Center(child: Text('Contact not found')),
+                  ),
+          res.Error<ContactModel?>() => Scaffold(
+            appBar: AppBar(title: const Text('Contact')),
+            body: Center(child: Text('Error: ${result.error}')),
           ),
-          child: _ContactDetailView(contact: contact),
-        );
+        };
       },
     );
   }
@@ -52,7 +63,7 @@ class _ContactDetailView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<ContactsViewModel>();
+    final viewModel = context.watch<ContactDetailViewModel>();
 
     return Scaffold(
       appBar: AppBar(
@@ -70,9 +81,14 @@ class _ContactDetailView extends StatelessWidget {
           ),
         ],
       ),
-      body: FutureBuilder<ContactStats>(
-        future: viewModel.getStats(contact.id),
+      body: FutureBuilder<res.Result<ContactStats>>(
+        future: viewModel.getStats(),
         builder: (context, statsSnapshot) {
+          final statsResult = statsSnapshot.data;
+          final ContactStats? stats = statsResult is res.Ok<ContactStats>
+              ? statsResult.value
+              : null;
+
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -135,7 +151,7 @@ class _ContactDetailView extends StatelessWidget {
               const SizedBox(height: 16),
 
               // Statistics card
-              if (statsSnapshot.hasData) ...[
+              if (stats != null) ...[
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -153,24 +169,20 @@ class _ContactDetailView extends StatelessWidget {
                             _buildStatItem(
                               context,
                               'Transactions',
-                              statsSnapshot.data!.transactionCount.toString(),
+                              stats.transactionCount.toString(),
                               Icons.receipt_long,
                             ),
                             _buildStatItem(
                               context,
                               'Income',
-                              statsSnapshot.data!.totalIncome.toStringAsFixed(
-                                2,
-                              ),
+                              stats.totalIncome.toStringAsFixed(2),
                               Icons.arrow_downward,
                               color: Colors.green,
                             ),
                             _buildStatItem(
                               context,
                               'Expense',
-                              statsSnapshot.data!.totalExpense.toStringAsFixed(
-                                2,
-                              ),
+                              stats.totalExpense.toStringAsFixed(2),
                               Icons.arrow_upward,
                               color: Colors.red,
                             ),
@@ -180,7 +192,7 @@ class _ContactDetailView extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: statsSnapshot.data!.balance >= 0
+                            color: stats.balance >= 0
                                 ? Colors.green.withValues(alpha: 0.1)
                                 : Colors.red.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
@@ -196,11 +208,11 @@ class _ContactDetailView extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                statsSnapshot.data!.balance.toStringAsFixed(2),
+                                stats.balance.toStringAsFixed(2),
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
-                                  color: statsSnapshot.data!.balance >= 0
+                                  color: stats.balance >= 0
                                       ? Colors.green
                                       : Colors.red,
                                 ),
@@ -228,8 +240,8 @@ class _ContactDetailView extends StatelessWidget {
                       ),
                     ),
                     const Divider(height: 1),
-                    FutureBuilder<List<TransactionWithDetails>>(
-                      future: viewModel.getContactTransactions(contact.id),
+                    FutureBuilder<res.Result<List<TransactionWithDetails>>>(
+                      future: viewModel.getTransactions(),
                       builder: (context, transSnapshot) {
                         if (transSnapshot.connectionState ==
                             ConnectionState.waiting) {
@@ -239,7 +251,11 @@ class _ContactDetailView extends StatelessWidget {
                           );
                         }
 
-                        final transactions = transSnapshot.data ?? [];
+                        final transResult = transSnapshot.data;
+                        final transactions =
+                            transResult is res.Ok<List<TransactionWithDetails>>
+                            ? transResult.value
+                            : <TransactionWithDetails>[];
 
                         if (transactions.isEmpty) {
                           return const Padding(
@@ -261,24 +277,28 @@ class _ContactDetailView extends StatelessWidget {
                               transaction: item,
                               bookId: contact.bookId,
                               onTap: () {
-                                // context.goToTransactionDetail(
-                                //   contact.bookId,
-                                //   item.transaction.id,
-                                // );
+                                context.pushNamed(
+                                  'transaction-detail',
+                                  pathParameters: {
+                                    'bookId': item.transaction.bookId,
+                                    'transactionId': item.transaction.id,
+                                  },
+                                );
                               },
                             );
                           },
                         );
                       },
                     ),
-                    if (statsSnapshot.hasData &&
-                        statsSnapshot.data!.transactionCount > 5)
+                    if (stats != null && stats.transactionCount > 5)
                       Padding(
                         padding: const EdgeInsets.all(16),
                         child: Center(
                           child: TextButton(
                             onPressed: () {
-                              // context.goToBookTransactions(contact.bookId);
+                              context.push(
+                                '/books/${contact.bookId}/transactions',
+                              );
                             },
                             child: const Text('View all transactions'),
                           ),
@@ -351,20 +371,23 @@ class _ContactDetailView extends StatelessWidget {
   }
 
   Future<void> _showDeleteDialog(BuildContext context) async {
-    final viewModel = context.read<ContactsViewModel>();
-    final stats = await viewModel.getStats(contact.id);
+    final viewModel = context.read<ContactDetailViewModel>();
+    final statsResult = await viewModel.getStats();
 
     if (!context.mounted) return;
 
-    if (stats.transactionCount > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Cannot delete. Used in ${stats.transactionCount} transactions',
+    if (statsResult is res.Ok<ContactStats>) {
+      final stats = statsResult.value;
+      if (stats.transactionCount > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Cannot delete. Used in ${stats.transactionCount} transactions',
+            ),
           ),
-        ),
-      );
-      return;
+        );
+        return;
+      }
     }
 
     final confirmed = await showDialog<bool>(
@@ -387,9 +410,16 @@ class _ContactDetailView extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      await viewModel.deleteContact(contact.id);
-      if (context.mounted) {
+      await viewModel.deleteContactCommand.execute();
+      if (viewModel.deleteContactCommand.completed && context.mounted) {
         context.go('/book/${contact.bookId}/contacts');
+      } else if (viewModel.deleteContactCommand.error && context.mounted) {
+        final result = viewModel.deleteContactCommand.result;
+        final error = result is res.Error ? result.error : 'Unknown error';
+
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $error')));
       }
     }
   }

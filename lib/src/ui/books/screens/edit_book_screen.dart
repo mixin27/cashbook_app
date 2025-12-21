@@ -25,7 +25,7 @@ class _EditBookScreenState extends State<EditBookScreen> {
       booksRepository: booksRepository,
       bookId: widget.bookId,
     );
-    _viewModel.loadBook();
+    _viewModel.loadBookCommand.execute();
   }
 
   @override
@@ -175,8 +175,8 @@ class _EditBookScreenState extends State<EditBookScreen> {
   }
 
   Future<void> _saveBook() async {
-    final success = await _viewModel.updateBook();
-    if (success && mounted) {
+    await _viewModel.updateBookCommand.execute();
+    if (_viewModel.updateBookCommand.completed && mounted) {
       context.pop(true);
     }
   }

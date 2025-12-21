@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../../../config/constants/app_constants.dart';
 import '../../../config/constants/category_icons_colors.dart';
 import '../../../data/categories/repositories/category_repository.dart';
+import '../../../utils/result.dart' as res;
+import '../view_models/edit_category_view_model.dart';
 
-class AddCategoryScreen extends StatefulWidget {
+class AddCategoryScreen extends StatelessWidget {
   final String bookId;
   final String initialType;
 
@@ -16,23 +18,34 @@ class AddCategoryScreen extends StatefulWidget {
   });
 
   @override
-  State<AddCategoryScreen> createState() => _AddCategoryScreenState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (context) {
+        final viewModel = EditCategoryViewModel(
+          categoriesRepository: context.read<CategoriesRepository>(),
+          bookId: bookId,
+          categoryId: null, // Add mode
+        );
+        // Set initial type
+        viewModel.setType(initialType);
+        return viewModel;
+      },
+      child: const _AddCategoryScreenContent(),
+    );
+  }
 }
 
-class _AddCategoryScreenState extends State<AddCategoryScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-
-  late String _selectedType;
-  String _selectedIcon = '📂';
-  Color _selectedColor = CategoryIconsColors.colors[0];
-  bool _isSaving = false;
+class _AddCategoryScreenContent extends StatefulWidget {
+  const _AddCategoryScreenContent();
 
   @override
-  void initState() {
-    super.initState();
-    _selectedType = widget.initialType;
-  }
+  State<_AddCategoryScreenContent> createState() =>
+      _AddCategoryScreenContentState();
+}
+
+class _AddCategoryScreenContentState extends State<_AddCategoryScreenContent> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
 
   @override
   void dispose() {
@@ -42,6 +55,10 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final viewModel = context.watch<EditCategoryViewModel>();
+
+    // No loading state needed for Add (no async load unless we check defaults?)
+
     return Scaffold(
       appBar: AppBar(title: const Text('Add Category')),
       body: SingleChildScrollView(
@@ -57,12 +74,12 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
                   width: 100,
                   height: 100,
                   decoration: BoxDecoration(
-                    color: _selectedColor.withValues(alpha: 0.2),
+                    color: Color(viewModel.color).withValues(alpha: 0.2),
                     shape: BoxShape.circle,
                   ),
                   child: Center(
                     child: Text(
-                      _selectedIcon,
+                      viewModel.icon,
                       style: const TextStyle(fontSize: 50),
                     ),
                   ),
@@ -79,6 +96,7 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
                   prefixIcon: Icon(Icons.label),
                 ),
                 textCapitalization: TextCapitalization.words,
+                onChanged: viewModel.setName,
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return 'Please enter a category name';
@@ -116,9 +134,9 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
                             icon: Icon(Icons.arrow_downward),
                           ),
                         ],
-                        selected: {_selectedType},
+                        selected: {viewModel.type},
                         onSelectionChanged: (Set<String> newSelection) {
-                          setState(() => _selectedType = newSelection.first);
+                          viewModel.setType(newSelection.first);
                         },
                       ),
                     ],
@@ -130,7 +148,7 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
               // Icon Selector
               Card(
                 child: InkWell(
-                  onTap: _selectIcon,
+                  onTap: () => _selectIcon(context, viewModel),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Row(
@@ -154,7 +172,7 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
                           ),
                         ),
                         Text(
-                          _selectedIcon,
+                          viewModel.icon,
                           style: const TextStyle(fontSize: 32),
                         ),
                         const SizedBox(width: 8),
@@ -169,7 +187,7 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
               // Color Selector
               Card(
                 child: InkWell(
-                  onTap: _selectColor,
+                  onTap: () => _selectColor(context, viewModel),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Row(
@@ -196,7 +214,7 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: _selectedColor,
+                            color: Color(viewModel.color),
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: Theme.of(context).colorScheme.outline,
@@ -214,18 +232,25 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
               const SizedBox(height: 24),
 
               // Save Button
-              ElevatedButton(
-                onPressed: _isSaving ? null : _saveCategory,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                child: _isSaving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Save Category'),
+              ListenableBuilder(
+                listenable: viewModel.saveCategoryCommand,
+                builder: (context, _) {
+                  return ElevatedButton(
+                    onPressed: viewModel.saveCategoryCommand.running
+                        ? null
+                        : () => _saveCategory(context, viewModel),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                    child: viewModel.saveCategoryCommand.running
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Save Category'),
+                  );
+                },
               ),
             ],
           ),
@@ -234,7 +259,10 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
     );
   }
 
-  Future<void> _selectIcon() async {
+  Future<void> _selectIcon(
+    BuildContext context,
+    EditCategoryViewModel viewModel,
+  ) async {
     final selected = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -259,7 +287,7 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
                     onTap: () => Navigator.pop(context, icon),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: _selectedIcon == icon
+                        color: viewModel.icon == icon
                             ? Theme.of(context).colorScheme.primaryContainer
                             : null,
                         borderRadius: BorderRadius.circular(8),
@@ -278,11 +306,14 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
     );
 
     if (selected != null) {
-      setState(() => _selectedIcon = selected);
+      viewModel.setIcon(selected);
     }
   }
 
-  Future<void> _selectColor() async {
+  Future<void> _selectColor(
+    BuildContext context,
+    EditCategoryViewModel viewModel,
+  ) async {
     final selected = await showModalBottomSheet<Color>(
       context: context,
       builder: (context) => Container(
@@ -309,7 +340,7 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
                       color: color,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: _selectedColor == color
+                        color: Color(viewModel.color) == color
                             ? Colors.white
                             : Colors.transparent,
                         width: 3,
@@ -325,61 +356,31 @@ class _AddCategoryScreenState extends State<AddCategoryScreen> {
     );
 
     if (selected != null) {
-      setState(() => _selectedColor = selected);
+      viewModel.setColor(selected.toARGB32());
     }
   }
 
-  Future<void> _saveCategory() async {
+  Future<void> _saveCategory(
+    BuildContext context,
+    EditCategoryViewModel viewModel,
+  ) async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => _isSaving = true);
+    await viewModel.saveCategoryCommand.execute();
 
-    try {
-      final repository = context.read<CategoriesRepository>();
+    if (!context.mounted) return;
 
-      // Check if name already exists
-      final exists = await repository.categoryNameExists(
-        bookId: widget.bookId,
-        name: _nameController.text.trim(),
-        type: _selectedType,
+    if (viewModel.saveCategoryCommand.completed) {
+      Navigator.pop(context, true);
+    } else if (viewModel.saveCategoryCommand.result case res.Error(
+      error: final error,
+    )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to save: $error'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
       );
-
-      if (exists) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('A category with this name already exists'),
-            ),
-          );
-        }
-        setState(() => _isSaving = false);
-        return;
-      }
-
-      await repository.createCategory(
-        bookId: widget.bookId,
-        name: _nameController.text.trim(),
-        icon: _selectedIcon,
-        color: _selectedColor.toARGB32(),
-        type: _selectedType,
-      );
-
-      if (mounted) {
-        Navigator.pop(context, true);
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to save: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isSaving = false);
-      }
     }
   }
 }

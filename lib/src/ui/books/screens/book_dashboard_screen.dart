@@ -68,9 +68,19 @@ class _DashboardView extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(viewModel.bookName)),
+      appBar: AppBar(
+        title: Text(viewModel.bookName),
+        actions: [
+          IconButton(
+            onPressed: () {
+              context.push('/books/${viewModel.bookId}/search');
+            },
+            icon: const Icon(Icons.search_outlined),
+          ),
+        ],
+      ),
       body: RefreshIndicator(
-        onRefresh: () => viewModel.loadDashboardData(),
+        onRefresh: () => viewModel.loadDataCommand.execute(),
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -312,7 +322,13 @@ class _RecentTransactions extends StatelessWidget {
                   transaction: item,
                   bookId: bookId,
                   onTap: () {
-                    // context.goToTransactionDetail(bookId, item.transaction.id);
+                    context.pushNamed(
+                      'transaction-detail',
+                      pathParameters: {
+                        'bookId': item.transaction.bookId,
+                        'transactionId': item.transaction.id,
+                      },
+                    );
                   },
                 );
               },

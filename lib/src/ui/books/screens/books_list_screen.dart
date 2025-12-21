@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../utils/result.dart' as res;
+
 import '../../../data/books/models/book_model.dart';
 import '../../../routing/routes.dart';
 import '../view_models/books_list_view_model.dart';
@@ -172,43 +174,45 @@ class BooksListScreen extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      try {
-        await viewModel.archiveBook(book.id);
-        if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('${book.name} archived')));
-        }
-      } catch (e) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Failed to archive book: $e'),
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-          );
-        }
+      await viewModel.archiveBookCommand.execute(book.id);
+
+      if (!context.mounted) return;
+
+      if (viewModel.archiveBookCommand.completed) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('${book.name} archived')));
+      } else if (viewModel.archiveBookCommand.result case res.Error(
+        error: final error,
+      )) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to archive book: $error'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
       }
     }
   }
 
   void _unarchiveBook(BuildContext context, BookModel book) async {
-    try {
-      await viewModel.unarchiveBook(book.id);
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('${book.name} unarchived')));
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to unarchive book: $e'),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
-        );
-      }
+    await viewModel.unarchiveBookCommand.execute(book.id);
+
+    if (!context.mounted) return;
+
+    if (viewModel.unarchiveBookCommand.completed) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('${book.name} unarchived')));
+    } else if (viewModel.unarchiveBookCommand.result case res.Error(
+      error: final error,
+    )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to unarchive book: $error'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
     }
   }
 
@@ -237,22 +241,23 @@ class BooksListScreen extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      try {
-        await viewModel.deleteBook(book.id);
-        if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('${book.name} deleted')));
-        }
-      } catch (e) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Failed to delete book: $e'),
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-          );
-        }
+      await viewModel.deleteBookCommand.execute(book.id);
+
+      if (!context.mounted) return;
+
+      if (viewModel.deleteBookCommand.completed) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('${book.name} deleted')));
+      } else if (viewModel.deleteBookCommand.result case res.Error(
+        error: final error,
+      )) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to delete book: $error'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
       }
     }
   }

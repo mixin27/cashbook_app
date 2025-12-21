@@ -23,6 +23,10 @@ class BooksListViewModel extends ChangeNotifier {
 
   late Command0 load;
 
+  late Command1<void, String> archiveBookCommand;
+  late Command1<void, String> unarchiveBookCommand;
+  late Command1<void, String> deleteBookCommand;
+
   final _log = Logger('BooksListViewModel');
 
   BooksListViewModel({
@@ -31,6 +35,9 @@ class BooksListViewModel extends ChangeNotifier {
   }) : _booksRepository = booksRepository,
        _userRepository = userRepository {
     load = Command0(_load)..execute();
+    archiveBookCommand = Command1(_archiveBook);
+    unarchiveBookCommand = Command1(_unarchiveBook);
+    deleteBookCommand = Command1(_deleteBook);
   }
 
   Future<Result> _load() async {
@@ -42,6 +49,7 @@ class BooksListViewModel extends ChangeNotifier {
           _log.fine('Loaded user');
         case Error<User>():
           _log.warning('Failed to load user', userResult.error);
+          return Result.error(userResult.error); // Propagate error
       }
 
       if (_showArchived) {
@@ -50,7 +58,9 @@ class BooksListViewModel extends ChangeNotifier {
         _booksStream = _booksRepository.watchActiveBooks(_user!.uid);
       }
 
-      return userResult;
+      return Result.ok(null);
+    } catch (e) {
+      return Result.error(Exception(e.toString()));
     } finally {
       notifyListeners();
     }
@@ -62,43 +72,61 @@ class BooksListViewModel extends ChangeNotifier {
     load.execute();
   }
 
-  // Archive book command
-  Future<void> archiveBook(String bookId) async {
+  Future<Result<void>> _archiveBook(String bookId) async {
     try {
-      await _booksRepository.archiveBook(bookId);
+      final result = await _booksRepository.archiveBook(bookId);
+      switch (result) {
+        case Ok():
+          return Result.ok(null);
+        case Error():
+          _log.warning('Error archiving book', result.error);
+          return Result.error(result.error);
+      }
     } catch (e) {
-      debugPrint('Error archiving book: $e');
-      rethrow;
+      _log.severe('Error archiving book: $e');
+      return Result.error(Exception(e.toString()));
     }
   }
 
-  // Unarchive book command
-  Future<void> unarchiveBook(String bookId) async {
+  Future<Result<void>> _unarchiveBook(String bookId) async {
     try {
-      await _booksRepository.unarchiveBook(bookId);
+      final result = await _booksRepository.unarchiveBook(bookId);
+      switch (result) {
+        case Ok():
+          return Result.ok(null);
+        case Error():
+          _log.warning('Error unarchiving book', result.error);
+          return Result.error(result.error);
+      }
     } catch (e) {
-      debugPrint('Error unarchiving book: $e');
-      rethrow;
+      _log.severe('Error unarchiving book: $e');
+      return Result.error(Exception(e.toString()));
     }
   }
 
-  // Delete book command
-  Future<void> deleteBook(String bookId) async {
+  Future<Result<void>> _deleteBook(String bookId) async {
     try {
-      await _booksRepository.deleteBook(bookId);
+      final result = await _booksRepository.deleteBook(bookId);
+      switch (result) {
+        case Ok():
+          return Result.ok(null);
+        case Error():
+          _log.warning('Error deleting book', result.error);
+          return Result.error(result.error);
+      }
     } catch (e) {
-      debugPrint('Error deleting book: $e');
-      rethrow;
+      _log.severe('Error deleting book: $e');
+      return Result.error(Exception(e.toString()));
     }
   }
 
   // Get book statistics
-  Future<BookStats> getBookStats(String bookId) async {
+  Future<Result<BookStats>> getBookStats(String bookId) async {
     return await _booksRepository.getBookStats(bookId);
   }
 
   // Check if user has books
-  Future<bool> hasBooks() async {
+  Future<Result<bool>> hasBooks() async {
     return await _booksRepository.hasBooks(_user!.uid);
   }
 }

@@ -1,12 +1,15 @@
 import 'package:drift/drift.dart';
+import 'package:logging/logging.dart';
 
 import '../../../config/constants/app_constants.dart';
+import '../../../utils/result.dart';
 import '../../../utils/uuid_generator.dart';
 import '../../database/app_database.dart';
 import '../models/category_model.dart';
 
 class CategoriesRepository {
   final AppDatabase _database;
+  final _log = Logger('CategoriesRepository');
 
   CategoriesRepository({required AppDatabase database}) : _database = database;
 
@@ -37,134 +40,169 @@ class CategoriesRepository {
   }
 
   // Get categories by type
-  Future<List<CategoryModel>> getCategoriesByType(
+  Future<Result<List<CategoryModel>>> getCategoriesByType(
     String bookId,
     String type,
   ) async {
-    final query = _database.select(_database.categories)
-      ..where(
-        (c) =>
-            c.bookId.equals(bookId) &
-            c.type.equals(type) &
-            c.deletedAt.isNull(),
-      )
-      ..orderBy([(c) => OrderingTerm.asc(c.name)]);
-
-    final categories = await query.get();
-    return categories
-        .map(
-          (c) => CategoryModel(
-            id: c.id,
-            bookId: c.bookId,
-            name: c.name,
-            icon: c.icon,
-            color: c.color,
-            type: c.type,
-            isDefault: c.isDefault,
-          ),
+    try {
+      final query = _database.select(_database.categories)
+        ..where(
+          (c) =>
+              c.bookId.equals(bookId) &
+              c.type.equals(type) &
+              c.deletedAt.isNull(),
         )
-        .toList();
+        ..orderBy([(c) => OrderingTerm.asc(c.name)]);
+
+      final categories = await query.get();
+      return Result.ok(
+        categories
+            .map(
+              (c) => CategoryModel(
+                id: c.id,
+                bookId: c.bookId,
+                name: c.name,
+                icon: c.icon,
+                color: c.color,
+                type: c.type,
+                isDefault: c.isDefault,
+              ),
+            )
+            .toList(),
+      );
+    } catch (e) {
+      _log.severe('Error getting categories by type', e);
+      return Result.error(Exception(e.toString()));
+    }
   }
 
   // Get single category
-  Future<CategoryModel?> getCategoryById(String categoryId) async {
-    final query = _database.select(_database.categories)
-      ..where((c) => c.id.equals(categoryId) & c.deletedAt.isNull());
+  Future<Result<CategoryModel?>> getCategoryById(String categoryId) async {
+    try {
+      final query = _database.select(_database.categories)
+        ..where((c) => c.id.equals(categoryId) & c.deletedAt.isNull());
 
-    final category = await query.getSingleOrNull();
-    if (category == null) return null;
+      final category = await query.getSingleOrNull();
+      if (category == null) return const Result.ok(null);
 
-    return CategoryModel(
-      id: category.id,
-      bookId: category.bookId,
-      name: category.name,
-      icon: category.icon,
-      color: category.color,
-      type: category.type,
-      isDefault: category.isDefault,
-    );
+      return Result.ok(
+        CategoryModel(
+          id: category.id,
+          bookId: category.bookId,
+          name: category.name,
+          icon: category.icon,
+          color: category.color,
+          type: category.type,
+          isDefault: category.isDefault,
+        ),
+      );
+    } catch (e) {
+      _log.severe('Error getting category by id', e);
+      return Result.error(Exception(e.toString()));
+    }
   }
 
   // Create category
-  Future<CategoryModel> createCategory({
+  Future<Result<CategoryModel>> createCategory({
     required String bookId,
     required String name,
     required String icon,
     required int color,
     required String type,
   }) async {
-    final categoryId = UuidGenerator.generate();
-    final now = DateTime.now();
+    try {
+      final categoryId = UuidGenerator.generate();
+      final now = DateTime.now();
 
-    await _database
-        .into(_database.categories)
-        .insert(
-          CategoriesCompanion.insert(
-            id: categoryId,
-            bookId: bookId,
-            name: name,
-            icon: icon,
-            color: color,
-            type: type,
-            isDefault: const Value(false),
-            createdAt: now,
-            updatedAt: now,
-            syncStatus: const Value(AppConstants.syncStatusLocal),
-            deletedAt: const Value(null),
-          ),
-        );
+      await _database
+          .into(_database.categories)
+          .insert(
+            CategoriesCompanion.insert(
+              id: categoryId,
+              bookId: bookId,
+              name: name,
+              icon: icon,
+              color: color,
+              type: type,
+              isDefault: const Value(false),
+              createdAt: now,
+              updatedAt: now,
+              syncStatus: const Value(AppConstants.syncStatusLocal),
+              deletedAt: const Value(null),
+            ),
+          );
 
-    return CategoryModel(
-      id: categoryId,
-      bookId: bookId,
-      name: name,
-      icon: icon,
-      color: color,
-      type: type,
-      isDefault: false,
-    );
+      return Result.ok(
+        CategoryModel(
+          id: categoryId,
+          bookId: bookId,
+          name: name,
+          icon: icon,
+          color: color,
+          type: type,
+          isDefault: false,
+        ),
+      );
+    } catch (e) {
+      _log.severe('Error creating category', e);
+      return Result.error(Exception(e.toString()));
+    }
   }
 
   // Update category
-  Future<void> updateCategory({
+  Future<Result<void>> updateCategory({
     required String categoryId,
     String? name,
     String? icon,
     int? color,
   }) async {
-    final updates = CategoriesCompanion(
-      id: Value(categoryId),
-      name: name != null ? Value(name) : const Value.absent(),
-      icon: icon != null ? Value(icon) : const Value.absent(),
-      color: color != null ? Value(color) : const Value.absent(),
-      updatedAt: Value(DateTime.now()),
-      syncStatus: const Value(AppConstants.syncStatusPending),
-    );
+    try {
+      final updates = CategoriesCompanion(
+        id: Value(categoryId),
+        name: name != null ? Value(name) : const Value.absent(),
+        icon: icon != null ? Value(icon) : const Value.absent(),
+        color: color != null ? Value(color) : const Value.absent(),
+        updatedAt: Value(DateTime.now()),
+        syncStatus: const Value(AppConstants.syncStatusPending),
+      );
 
-    await (_database.update(
-      _database.categories,
-    )..where((c) => c.id.equals(categoryId))).write(updates);
+      await (_database.update(
+        _database.categories,
+      )..where((c) => c.id.equals(categoryId))).write(updates);
+
+      return const Result.ok(null);
+    } catch (e) {
+      _log.severe('Error updating category', e);
+      return Result.error(Exception(e.toString()));
+    }
   }
 
   // Delete category (soft delete)
-  Future<bool> deleteCategory(String categoryId) async {
-    // Check if category is used in any transactions
-    final transactionCount = await _getTransactionCount(categoryId);
-    if (transactionCount > 0) {
-      return false; // Cannot delete category in use
+  Future<Result<void>> deleteCategory(String categoryId) async {
+    try {
+      // Check if category is used in any transactions
+      final transactionCount = await _getTransactionCount(categoryId);
+      if (transactionCount > 0) {
+        return Result.error(
+          Exception('Cannot delete category because it has transactions'),
+        );
+      }
+
+      await (_database.update(
+        _database.categories,
+      )..where((c) => c.id.equals(categoryId))).write(
+        CategoriesCompanion(
+          deletedAt: Value(DateTime.now()),
+          updatedAt: Value(DateTime.now()),
+          syncStatus: const Value(AppConstants.syncStatusPending),
+        ),
+      );
+
+      return const Result.ok(null);
+    } catch (e) {
+      _log.severe('Error deleting category', e);
+      return Result.error(Exception(e.toString()));
     }
-
-    await (_database.update(
-      _database.categories,
-    )..where((c) => c.id.equals(categoryId))).write(
-      CategoriesCompanion(
-        deletedAt: Value(DateTime.now()),
-        updatedAt: Value(DateTime.now()),
-        syncStatus: const Value(AppConstants.syncStatusPending),
-      ),
-    );
-
-    return true;
   }
 
   // Get transaction count for a category
@@ -177,46 +215,58 @@ class CategoriesRepository {
   }
 
   // Check if category name exists (for validation)
-  Future<bool> categoryNameExists({
+  Future<Result<bool>> categoryNameExists({
     required String bookId,
     required String name,
     required String type,
     String? excludeCategoryId,
   }) async {
-    final query = _database.select(_database.categories)
-      ..where(
-        (c) =>
-            c.bookId.equals(bookId) &
-            c.name.equals(name) &
-            c.type.equals(type) &
-            c.deletedAt.isNull(),
-      );
+    try {
+      final query = _database.select(_database.categories)
+        ..where(
+          (c) =>
+              c.bookId.equals(bookId) &
+              c.name.equals(name) &
+              c.type.equals(type) &
+              c.deletedAt.isNull(),
+        );
 
-    if (excludeCategoryId != null) {
-      query.where((c) => c.id.isNotValue(excludeCategoryId));
+      if (excludeCategoryId != null) {
+        query.where((c) => c.id.isNotValue(excludeCategoryId));
+      }
+
+      final categories = await query.get();
+      return Result.ok(categories.isNotEmpty);
+    } catch (e) {
+      _log.severe('Error checking category name', e);
+      return Result.error(Exception(e.toString()));
     }
-
-    final categories = await query.get();
-    return categories.isNotEmpty;
   }
 
   // Get category statistics
-  Future<CategoryStats> getCategoryStats(String categoryId) async {
-    final transactions =
-        await (_database.select(_database.transactions)..where(
-              (t) => t.categoryId.equals(categoryId) & t.deletedAt.isNull(),
-            ))
-            .get();
+  Future<Result<CategoryStats>> getCategoryStats(String categoryId) async {
+    try {
+      final transactions =
+          await (_database.select(_database.transactions)..where(
+                (t) => t.categoryId.equals(categoryId) & t.deletedAt.isNull(),
+              ))
+              .get();
 
-    double totalAmount = 0;
-    for (var transaction in transactions) {
-      totalAmount += transaction.amount;
+      double totalAmount = 0;
+      for (var transaction in transactions) {
+        totalAmount += transaction.amount;
+      }
+
+      return Result.ok(
+        CategoryStats(
+          transactionCount: transactions.length,
+          totalAmount: totalAmount,
+        ),
+      );
+    } catch (e) {
+      _log.severe('Error getting category stats', e);
+      return Result.error(Exception(e.toString()));
     }
-
-    return CategoryStats(
-      transactionCount: transactions.length,
-      totalAmount: totalAmount,
-    );
   }
 }
 

@@ -228,8 +228,8 @@ class _CreateBookScreenState extends State<CreateBookScreen> {
   }
 
   Future<void> _createBook() async {
-    final success = await _viewModel.createBook();
-    if (success && mounted) {
+    await _viewModel.createBookCommand.execute();
+    if (_viewModel.createBookCommand.completed && mounted) {
       Navigator.pop(context, true);
     }
   }

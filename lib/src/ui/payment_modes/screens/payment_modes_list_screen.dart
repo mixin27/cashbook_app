@@ -4,7 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../../../data/payment_methods/models/payment_mode_model.dart';
 import '../../../data/payment_methods/repositories/payment_modes_repository.dart';
-import '../view_models/payment_modes_view_model.dart';
+import '../../../utils/result.dart' as res;
+import '../view_models/payment_modes_list_view_model.dart';
 
 class PaymentModesListScreen extends StatelessWidget {
   final String bookId;
@@ -14,7 +15,7 @@ class PaymentModesListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (context) => PaymentModesViewModel(
+      create: (context) => PaymentModesListViewModel(
         repository: context.read<PaymentModesRepository>(),
         bookId: bookId,
       ),
@@ -28,7 +29,7 @@ class _PaymentModesListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<PaymentModesViewModel>();
+    final viewModel = context.watch<PaymentModesListViewModel>();
 
     return Scaffold(
       body: StreamBuilder<List<PaymentModeModel>>(
@@ -108,7 +109,7 @@ class _PaymentModesListView extends StatelessWidget {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          // context.goToAddPaymentMode(viewModel.bookId);
+          context.go('/book/${viewModel.bookId}/payment-modes/add');
         },
         child: const Icon(Icons.add),
       ),
@@ -119,20 +120,29 @@ class _PaymentModesListView extends StatelessWidget {
     BuildContext context,
     PaymentModeModel mode,
   ) async {
-    final viewModel = context.read<PaymentModesViewModel>();
+    final viewModel = context.read<PaymentModesListViewModel>();
 
-    final stats = await viewModel.getStats(mode.id);
+    final statsResult = await viewModel.getStats(mode.id);
 
     if (!context.mounted) return;
 
-    if (stats.transactionCount > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Cannot delete. Used in ${stats.transactionCount} transactions',
+    if (statsResult is res.Ok<PaymentModeStats>) {
+      final stats = statsResult.value;
+      if (stats.transactionCount > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Cannot delete. Used in ${stats.transactionCount} transactions',
+            ),
           ),
-        ),
-      );
+        );
+        return;
+      }
+    } else if (statsResult is res.Error) {
+      final error = (statsResult as res.Error).error;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error fetching stats: $error')));
       return;
     }
 
@@ -148,6 +158,7 @@ class _PaymentModesListView extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
             child: const Text('Delete'),
           ),
         ],
@@ -155,7 +166,14 @@ class _PaymentModesListView extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      await viewModel.deletePaymentMode(mode.id);
+      await viewModel.deletePaymentModeCommand.execute(mode.id);
+      if (viewModel.deletePaymentModeCommand.error && context.mounted) {
+        final result = viewModel.deletePaymentModeCommand.result;
+        final error = result is res.Error ? result.error : 'Unknown error';
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $error')));
+      }
     }
   }
 }

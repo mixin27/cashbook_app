@@ -1,48 +1,90 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../data/contacts/models/contact_model.dart';
 import '../../../data/contacts/repositories/contacts_repository.dart';
-import '../view_models/contacts_view_model.dart';
+import '../../../utils/result.dart';
+import '../view_models/edit_contact_view_model.dart';
 
-class EditContactScreen extends StatefulWidget {
-  final String contactId;
+class EditContactScreen extends StatelessWidget {
+  final String bookId;
+  final String? contactId;
 
-  const EditContactScreen({super.key, required this.contactId});
+  const EditContactScreen({super.key, required this.bookId, this.contactId});
 
   @override
-  State<EditContactScreen> createState() => _EditContactScreenState();
+  Widget build(BuildContext context) {
+    // If contactId is null, we are adding. No need to load contact first.
+    if (contactId == null) {
+      return ChangeNotifierProvider(
+        create: (context) => EditContactViewModel(
+          repository: context.read<ContactsRepository>(),
+          bookId: bookId,
+          contactId: null,
+        ),
+        child: const _EditContactScreenContent(isEditing: false),
+      );
+    }
+
+    // If editing, load contact to ensure it exists and populate VM.
+    return FutureBuilder<Result<ContactModel?>>(
+      future: context.read<ContactsRepository>().getContactById(contactId!),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final result = snapshot.data;
+        if (result == null) {
+          return const Scaffold(
+            body: Center(child: Text('Error loading contact')),
+          );
+        }
+
+        // Pattern matching for Result
+        return switch (result) {
+          Ok<ContactModel?>(value: final contact) =>
+            contact != null
+                ? ChangeNotifierProvider(
+                    create: (context) => EditContactViewModel(
+                      repository: context.read<ContactsRepository>(),
+                      bookId: bookId,
+                      contactId: contactId,
+                    )..loadContactCommand.execute(),
+                    child: const _EditContactScreenContent(isEditing: true),
+                  )
+                : const Scaffold(
+                    body: Center(child: Text('Contact not found')),
+                  ),
+          Error<ContactModel?>() => Scaffold(
+            body: Center(child: Text('Error: ${result.error}')),
+          ),
+        };
+      },
+    );
+  }
 }
 
-class _EditContactScreenState extends State<EditContactScreen> {
+class _EditContactScreenContent extends StatefulWidget {
+  final bool isEditing;
+  const _EditContactScreenContent({required this.isEditing});
+
+  @override
+  State<_EditContactScreenContent> createState() =>
+      _EditContactScreenContentState();
+}
+
+class _EditContactScreenContentState extends State<_EditContactScreenContent> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   final _addressController = TextEditingController();
-  bool _isLoading = true;
-  String? _bookId;
 
-  @override
-  void initState() {
-    super.initState();
-    _loadContact();
-  }
-
-  Future<void> _loadContact() async {
-    final repository = context.read<ContactsRepository>();
-    final contact = await repository.getContactById(widget.contactId);
-
-    if (contact != null && mounted) {
-      setState(() {
-        _nameController.text = contact.name;
-        _phoneController.text = contact.phone ?? '';
-        _emailController.text = contact.email ?? '';
-        _addressController.text = contact.address ?? '';
-        _bookId = contact.bookId;
-        _isLoading = false;
-      });
-    }
-  }
+  bool _initialLoad = true;
 
   @override
   void dispose() {
@@ -55,20 +97,53 @@ class _EditContactScreenState extends State<EditContactScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading || _bookId == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final viewModel = context.watch<EditContactViewModel>();
+
+    // Sync VM data to controllers once loaded (only for edit mode)
+    if (widget.isEditing &&
+        _initialLoad &&
+        !viewModel.loadContactCommand.running &&
+        !viewModel.loadContactCommand.error) {
+      if (viewModel.name.isNotEmpty) _nameController.text = viewModel.name;
+      if (viewModel.phone != null) _phoneController.text = viewModel.phone!;
+      if (viewModel.email != null) _emailController.text = viewModel.email!;
+      if (viewModel.address != null) {
+        _addressController.text = viewModel.address!;
+      }
+      _initialLoad = false;
     }
 
-    return ChangeNotifierProvider(
-      create: (context) => ContactsViewModel(
-        repository: context.read<ContactsRepository>(),
-        bookId: _bookId!,
+    // Error handling for save
+    if (viewModel.saveContactCommand.error) {
+      final result = viewModel.saveContactCommand.result;
+      // Cast to Error to access error property
+      final errorInfo = result is Error ? result.error : 'Unknown error';
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $errorInfo')));
+        viewModel.saveContactCommand.clearResult();
+      });
+    }
+
+    if (viewModel.saveContactCommand.completed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        // Only pop if we are still mounted
+        if (mounted) {
+          viewModel.saveContactCommand.clearResult();
+          context.pop();
+        }
+      });
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.isEditing ? 'Edit Contact' : 'Add Contact'),
       ),
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Edit Contact')),
-        body: Consumer<ContactsViewModel>(
-          builder: (context, viewModel, _) {
-            return Form(
+      body: viewModel.loadContactCommand.running
+          ? const Center(child: CircularProgressIndicator())
+          : Form(
               key: _formKey,
               child: ListView(
                 padding: const EdgeInsets.all(16),
@@ -80,6 +155,7 @@ class _EditContactScreenState extends State<EditContactScreen> {
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.person),
                     ),
+                    onChanged: viewModel.setName,
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
                         return 'Please enter a name';
@@ -96,6 +172,7 @@ class _EditContactScreenState extends State<EditContactScreen> {
                       prefixIcon: Icon(Icons.phone),
                     ),
                     keyboardType: TextInputType.phone,
+                    onChanged: viewModel.setPhone,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
@@ -106,6 +183,7 @@ class _EditContactScreenState extends State<EditContactScreen> {
                       prefixIcon: Icon(Icons.email),
                     ),
                     keyboardType: TextInputType.emailAddress,
+                    onChanged: viewModel.setEmail,
                     validator: (value) {
                       if (value != null && value.isNotEmpty) {
                         final emailRegex = RegExp(
@@ -127,13 +205,18 @@ class _EditContactScreenState extends State<EditContactScreen> {
                       prefixIcon: Icon(Icons.location_on),
                     ),
                     maxLines: 3,
+                    onChanged: viewModel.setAddress,
                   ),
                   const SizedBox(height: 32),
                   FilledButton(
-                    onPressed: viewModel.isLoading
+                    onPressed: viewModel.saveContactCommand.running
                         ? null
-                        : () => _save(context),
-                    child: viewModel.isLoading
+                        : () {
+                            if (_formKey.currentState!.validate()) {
+                              viewModel.saveContactCommand.execute();
+                            }
+                          },
+                    child: viewModel.saveContactCommand.running
                         ? const SizedBox(
                             height: 20,
                             width: 20,
@@ -143,42 +226,7 @@ class _EditContactScreenState extends State<EditContactScreen> {
                   ),
                 ],
               ),
-            );
-          },
-        ),
-      ),
+            ),
     );
-  }
-
-  Future<void> _save(BuildContext context) async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final viewModel = context.read<ContactsViewModel>();
-
-    try {
-      await viewModel.updateContact(
-        contactId: widget.contactId,
-        name: _nameController.text.trim(),
-        phone: _phoneController.text.trim().isEmpty
-            ? null
-            : _phoneController.text.trim(),
-        email: _emailController.text.trim().isEmpty
-            ? null
-            : _emailController.text.trim(),
-        address: _addressController.text.trim().isEmpty
-            ? null
-            : _addressController.text.trim(),
-      );
-
-      if (context.mounted) {
-        Navigator.pop(context);
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.toString())));
-      }
-    }
   }
 }

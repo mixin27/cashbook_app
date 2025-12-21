@@ -2,22 +2,45 @@ import 'package:flutter/material.dart';
 
 import '../../../config/constants/app_constants.dart';
 import '../../../data/categories/models/category_model.dart';
+import '../../../data/categories/repositories/category_repository.dart';
 import '../../../data/contacts/models/contact_model.dart';
+import '../../../data/contacts/repositories/contacts_repository.dart';
 import '../../../data/payment_methods/models/payment_mode_model.dart';
+import '../../../data/payment_methods/repositories/payment_modes_repository.dart';
 import '../../../data/transactions/models/transaction_model.dart';
 import '../../../data/transactions/repositories/transactions_repository.dart';
+import '../../../utils/command.dart';
+import '../../../utils/result.dart';
 
 class EditTransactionViewModel extends ChangeNotifier {
-  final TransactionsRepository _transactionsRepository;
-  final String _transactionId;
+  final TransactionsRepository _repository;
+  final CategoriesRepository _categoriesRepository;
+  final PaymentModesRepository _paymentModesRepository;
+  final ContactsRepository _contactsRepository;
+  final String bookId;
+  final String? transactionId;
 
-  final TextEditingController amountController = TextEditingController();
-  final TextEditingController descriptionController = TextEditingController();
-  final TextEditingController remarksController = TextEditingController();
-  final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+  EditTransactionViewModel({
+    required TransactionsRepository repository,
+    required CategoriesRepository categoriesRepository,
+    required PaymentModesRepository paymentModesRepository,
+    required ContactsRepository contactsRepository,
+    required this.bookId,
+    this.transactionId,
+    String? initialType,
+  }) : _repository = repository,
+       _categoriesRepository = categoriesRepository,
+       _paymentModesRepository = paymentModesRepository,
+       _contactsRepository = contactsRepository,
+       _transactionType = initialType ?? AppConstants.transactionTypeExpense {
+    loadDataCommand = Command0(_loadData)..execute();
+    saveTransactionCommand = Command0(_saveTransaction);
+  }
 
-  TransactionWithDetails? _originalTransaction;
-  String _transactionType = AppConstants.transactionTypeExpense;
+  late final Command0<void> loadDataCommand;
+  late final Command0<void> saveTransactionCommand;
+
+  String _transactionType;
   DateTime _selectedDate = DateTime.now();
   CategoryModel? _selectedCategory;
   PaymentModeModel? _selectedPaymentMode;
@@ -27,11 +50,11 @@ class EditTransactionViewModel extends ChangeNotifier {
   List<PaymentModeModel> _paymentModes = [];
   List<ContactModel> _contacts = [];
 
-  bool _isLoading = false;
-  bool _isSaving = false;
-  String? _errorMessage;
+  // Form state
+  String _amount = '';
+  String _description = '';
+  String _remarks = '';
 
-  TransactionWithDetails? get originalTransaction => _originalTransaction;
   String get transactionType => _transactionType;
   DateTime get selectedDate => _selectedDate;
   CategoryModel? get selectedCategory => _selectedCategory;
@@ -40,111 +63,32 @@ class EditTransactionViewModel extends ChangeNotifier {
   List<CategoryModel> get categories => _categories;
   List<PaymentModeModel> get paymentModes => _paymentModes;
   List<ContactModel> get contacts => _contacts;
-  bool get isLoading => _isLoading;
-  bool get isSaving => _isSaving;
-  String? get errorMessage => _errorMessage;
 
-  EditTransactionViewModel({
-    required TransactionsRepository transactionsRepository,
-    required String transactionId,
-  }) : _transactionsRepository = transactionsRepository,
-       _transactionId = transactionId {
-    _loadTransaction();
-  }
+  String get amount => _amount;
+  String get description => _description;
+  String get remarks => _remarks;
 
-  @override
-  void dispose() {
-    amountController.dispose();
-    descriptionController.dispose();
-    remarksController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadTransaction() async {
-    _isLoading = true;
-    _errorMessage = null;
+  void setAmount(String value) {
+    _amount = value;
     notifyListeners();
-
-    try {
-      _originalTransaction = await _transactionsRepository.getTransactionById(
-        _transactionId,
-      );
-
-      if (_originalTransaction == null) {
-        _errorMessage = 'Transaction not found';
-        _isLoading = false;
-        notifyListeners();
-        return;
-      }
-
-      // Populate form fields
-      final transaction = _originalTransaction!.transaction;
-      amountController.text = transaction.amount.toString();
-      descriptionController.text = transaction.description;
-      remarksController.text = transaction.remarks ?? '';
-      _transactionType = transaction.type;
-      _selectedDate = transaction.date;
-
-      // Load related data
-      await Future.wait([
-        _loadCategories(),
-        _loadPaymentModes(),
-        _loadContacts(),
-      ]);
-
-      // Set selected values
-      _selectedCategory = _categories.firstWhere(
-        (c) => c.id == transaction.categoryId,
-        orElse: () => _categories.first,
-      );
-      _selectedPaymentMode = _paymentModes.firstWhere(
-        (p) => p.id == transaction.paymentModeId,
-        orElse: () => _paymentModes.first,
-      );
-      if (transaction.contactId != null) {
-        _selectedContact = _contacts.firstWhere(
-          (c) => c.id == transaction.contactId,
-          orElse: () => _contacts.first,
-        );
-      }
-    } catch (e) {
-      _errorMessage = 'Failed to load transaction: $e';
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
   }
 
-  Future<void> _loadCategories() async {
-    if (_originalTransaction == null) return;
-
-    _categories = await _transactionsRepository.getCategories(
-      _originalTransaction!.transaction.bookId,
-      _transactionType,
-    );
+  void setDescription(String value) {
+    _description = value;
+    notifyListeners();
   }
 
-  Future<void> _loadPaymentModes() async {
-    if (_originalTransaction == null) return;
-
-    _paymentModes = await _transactionsRepository.getPaymentModes(
-      _originalTransaction!.transaction.bookId,
-    );
-  }
-
-  Future<void> _loadContacts() async {
-    if (_originalTransaction == null) return;
-
-    _contacts = await _transactionsRepository.getContacts(
-      _originalTransaction!.transaction.bookId,
-    );
+  void setRemarks(String value) {
+    _remarks = value;
+    notifyListeners();
   }
 
   void setTransactionType(String type) {
     if (_transactionType != type) {
       _transactionType = type;
       _selectedCategory = null;
-      _loadCategories();
+      // Reload categories for new type.
+      _loadCategories().then((_) => notifyListeners());
       notifyListeners();
     }
   }
@@ -169,74 +113,135 @@ class EditTransactionViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  String? validateAmount(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Please enter an amount';
-    }
-    final amount = double.tryParse(value.trim());
-    if (amount == null) {
-      return 'Please enter a valid number';
-    }
-    if (amount <= 0) {
-      return 'Amount must be greater than 0';
-    }
-    return null;
-  }
-
-  String? validateDescription(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Please enter a description';
-    }
-    if (value.trim().length < 3) {
-      return 'Description must be at least 3 characters';
-    }
-    return null;
-  }
-
-  Future<bool> updateTransaction() async {
-    if (!formKey.currentState!.validate()) {
-      return false;
-    }
-
-    if (_selectedCategory == null) {
-      _errorMessage = 'Please select a category';
-      notifyListeners();
-      return false;
-    }
-
-    if (_selectedPaymentMode == null) {
-      _errorMessage = 'Please select a payment mode';
-      notifyListeners();
-      return false;
-    }
-
-    _isSaving = true;
-    _errorMessage = null;
-    notifyListeners();
-
+  Future<Result<void>> _loadData() async {
     try {
-      await _transactionsRepository.updateTransaction(
-        transactionId: _transactionId,
+      final results = await Future.wait([
+        _loadCategories(),
+        _paymentModesRepository.getPaymentModes(bookId),
+        _contactsRepository.getContacts(bookId),
+      ]);
+
+      // Categories loaded in _loadCategories already
+      // Payment Modes
+      final paymentModesResult = results[1] as Result<List<PaymentModeModel>>;
+      if (paymentModesResult is Ok<List<PaymentModeModel>>) {
+        _paymentModes = paymentModesResult.value;
+        if (_paymentModes.isNotEmpty && _selectedPaymentMode == null) {
+          _selectedPaymentMode = _paymentModes.first; // Default
+        }
+      }
+
+      // Contacts
+      final contactsResult = results[2] as Result<List<ContactModel>>;
+      if (contactsResult is Ok<List<ContactModel>>) {
+        _contacts = contactsResult.value;
+      }
+
+      // If editing, load transaction details
+      if (transactionId != null) {
+        final transactionResult = await _repository.getTransactionById(
+          transactionId!,
+        );
+        if (transactionResult is Ok<TransactionWithDetails?>) {
+          final details = transactionResult.value;
+          if (details != null) {
+            final t = details.transaction;
+            _amount = t.amount.toString();
+            _description = t.description;
+            _remarks = t.remarks ?? '';
+            _selectedDate = t.date;
+            _transactionType = t.type;
+
+            // We might need to reload categories if type changed
+            await _loadCategories();
+
+            _selectedCategory =
+                _categories.where((c) => c.id == t.categoryId).firstOrNull ??
+                _categories.firstOrNull;
+            _selectedPaymentMode =
+                _paymentModes
+                    .where((p) => p.id == t.paymentModeId)
+                    .firstOrNull ??
+                _paymentModes.firstOrNull;
+            if (t.contactId != null) {
+              _selectedContact = _contacts
+                  .where((c) => c.id == t.contactId)
+                  .firstOrNull;
+            }
+          } else {
+            return Result.error(Exception('Transaction not found'));
+          }
+        } else if (transactionResult is Error<TransactionWithDetails?>) {
+          return Result.error(transactionResult.error);
+        }
+      } else {
+        // Auto-select first payment mode if enabled (already done above)
+        if (_categories.isNotEmpty && _selectedCategory == null) {
+          _selectedCategory = _categories.first;
+        }
+      }
+
+      return const Result.ok(null);
+    } catch (e) {
+      return Result.error(Exception(e.toString()));
+    }
+  }
+
+  Future<Result<void>> _loadCategories() async {
+    final categoryResult = await _categoriesRepository.getCategoriesByType(
+      bookId,
+      _transactionType,
+    );
+    if (categoryResult is Ok<List<CategoryModel>>) {
+      _categories = categoryResult.value;
+    }
+    return const Result.ok(null);
+  }
+
+  Future<Result<void>> _saveTransaction() async {
+    if (_selectedCategory == null) {
+      return Result.error(Exception('Please select a category'));
+    }
+    if (_selectedPaymentMode == null) {
+      return Result.error(Exception('Please select a payment mode'));
+    }
+
+    final amountVal = double.tryParse(_amount);
+    if (amountVal == null || amountVal <= 0) {
+      return Result.error(Exception('Invalid amount'));
+    }
+
+    if (transactionId == null) {
+      return _repository
+          .createTransaction(
+            bookId: bookId,
+            type: _transactionType,
+            amount: amountVal,
+            date: _selectedDate,
+            description: _description,
+            categoryId: _selectedCategory!.id,
+            paymentModeId: _selectedPaymentMode!.id,
+            contactId: _selectedContact?.id,
+            remarks: _remarks.isEmpty ? null : _remarks,
+          )
+          .then(
+            (result) => switch (result) {
+              Ok() => const Result.ok(null),
+              Error(error: final e) => Result.error(e),
+            },
+          );
+    } else {
+      return _repository.updateTransaction(
+        transactionId: transactionId!,
         type: _transactionType,
-        amount: double.parse(amountController.text.trim()),
+        amount: amountVal,
         date: _selectedDate,
-        description: descriptionController.text.trim(),
+        description: _description,
         categoryId: _selectedCategory!.id,
         paymentModeId: _selectedPaymentMode!.id,
         contactId: _selectedContact?.id,
-        remarks: remarksController.text.trim().isEmpty
-            ? null
-            : remarksController.text.trim(),
+        remarks: _remarks.isEmpty ? null : _remarks,
       );
-
-      _isSaving = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _errorMessage = 'Failed to update transaction: $e';
-      _isSaving = false;
-      notifyListeners();
-      return false;
     }
   }
 }

@@ -1,12 +1,15 @@
 import 'package:drift/drift.dart';
+import 'package:logging/logging.dart';
 
 import '../../../config/constants/app_constants.dart';
+import '../../../utils/result.dart';
 import '../../../utils/uuid_generator.dart';
 import '../../database/app_database.dart';
 import '../models/payment_mode_model.dart';
 
 class PaymentModesRepository {
   final AppDatabase _database;
+  final _log = Logger('PaymentModesRepository');
 
   PaymentModesRepository({required AppDatabase database})
     : _database = database;
@@ -32,95 +35,170 @@ class PaymentModesRepository {
     });
   }
 
+  // Get all payment modes for a book
+  Future<Result<List<PaymentModeModel>>> getPaymentModes(String bookId) async {
+    try {
+      final query = _database.select(_database.paymentModes)
+        ..where((p) => p.bookId.equals(bookId) & p.deletedAt.isNull())
+        ..orderBy([(p) => OrderingTerm.asc(p.name)]);
+
+      final rows = await query.get();
+      return Result.ok(
+        rows
+            .map(
+              (p) => PaymentModeModel(
+                id: p.id,
+                bookId: p.bookId,
+                name: p.name,
+                icon: p.icon,
+                isDefault: p.isDefault,
+              ),
+            )
+            .toList(),
+      );
+    } catch (e, stack) {
+      _log.severe('Error getting payment modes', e, stack);
+      return Result.error(Exception(e.toString()));
+    }
+  }
+
   // Get single payment mode
-  Future<PaymentModeModel?> getPaymentModeById(String paymentModeId) async {
-    final query = _database.select(_database.paymentModes)
-      ..where((p) => p.id.equals(paymentModeId) & p.deletedAt.isNull());
+  Future<Result<PaymentModeModel?>> getPaymentModeById(
+    String paymentModeId,
+  ) async {
+    try {
+      final query = _database.select(_database.paymentModes)
+        ..where((p) => p.id.equals(paymentModeId) & p.deletedAt.isNull());
 
-    final paymentMode = await query.getSingleOrNull();
-    if (paymentMode == null) return null;
+      final paymentMode = await query.getSingleOrNull();
+      if (paymentMode == null) {
+        return const Result.ok(null);
+      }
 
-    return PaymentModeModel(
-      id: paymentMode.id,
-      bookId: paymentMode.bookId,
-      name: paymentMode.name,
-      icon: paymentMode.icon,
-      isDefault: paymentMode.isDefault,
-    );
+      return Result.ok(
+        PaymentModeModel(
+          id: paymentMode.id,
+          bookId: paymentMode.bookId,
+          name: paymentMode.name,
+          icon: paymentMode.icon,
+          isDefault: paymentMode.isDefault,
+        ),
+      );
+    } catch (e, stack) {
+      _log.severe('Error getting payment mode by id', e, stack);
+      return Result.error(Exception(e.toString()));
+    }
   }
 
   // Create payment mode
-  Future<PaymentModeModel> createPaymentMode({
+  Future<Result<String>> createPaymentMode({
     required String bookId,
     required String name,
     required String icon,
   }) async {
-    final paymentModeId = UuidGenerator.generate();
-    final now = DateTime.now();
-
-    await _database
-        .into(_database.paymentModes)
-        .insert(
-          PaymentModesCompanion.insert(
-            id: paymentModeId,
-            bookId: bookId,
-            name: name,
-            icon: icon,
-            isDefault: const Value(false),
-            createdAt: now,
-            updatedAt: now,
-            syncStatus: const Value(AppConstants.syncStatusLocal),
-            deletedAt: const Value(null),
-          ),
+    try {
+      // Check for duplicates
+      final exists = await paymentModeNameExists(bookId: bookId, name: name);
+      if (exists) {
+        return Result.error(
+          Exception('Payment mode with this name already exists'),
         );
+      }
 
-    return PaymentModeModel(
-      id: paymentModeId,
-      bookId: bookId,
-      name: name,
-      icon: icon,
-      isDefault: false,
-    );
+      final paymentModeId = UuidGenerator.generate();
+      final now = DateTime.now();
+
+      await _database
+          .into(_database.paymentModes)
+          .insert(
+            PaymentModesCompanion.insert(
+              id: paymentModeId,
+              bookId: bookId,
+              name: name,
+              icon: icon,
+              isDefault: const Value(false),
+              createdAt: now,
+              updatedAt: now,
+              syncStatus: const Value(AppConstants.syncStatusLocal),
+              deletedAt: const Value(null),
+            ),
+          );
+
+      return Result.ok(paymentModeId);
+    } catch (e, stack) {
+      _log.severe('Error creating payment mode', e, stack);
+      return Result.error(Exception(e.toString()));
+    }
   }
 
   // Update payment mode
-  Future<void> updatePaymentMode({
+  Future<Result<void>> updatePaymentMode({
     required String paymentModeId,
     String? name,
     String? icon,
+    required String bookId, // Needed for duplication check
   }) async {
-    final updates = PaymentModesCompanion(
-      id: Value(paymentModeId),
-      name: name != null ? Value(name) : const Value.absent(),
-      icon: icon != null ? Value(icon) : const Value.absent(),
-      updatedAt: Value(DateTime.now()),
-      syncStatus: const Value(AppConstants.syncStatusPending),
-    );
+    try {
+      if (name != null) {
+        final exists = await paymentModeNameExists(
+          bookId: bookId,
+          name: name,
+          excludePaymentModeId: paymentModeId,
+        );
+        if (exists) {
+          return Result.error(
+            Exception('Payment mode with this name already exists'),
+          );
+        }
+      }
 
-    await (_database.update(
-      _database.paymentModes,
-    )..where((p) => p.id.equals(paymentModeId))).write(updates);
+      final updates = PaymentModesCompanion(
+        id: Value(paymentModeId),
+        name: name != null ? Value(name) : const Value.absent(),
+        icon: icon != null ? Value(icon) : const Value.absent(),
+        updatedAt: Value(DateTime.now()),
+        syncStatus: const Value(AppConstants.syncStatusPending),
+      );
+
+      await (_database.update(
+        _database.paymentModes,
+      )..where((p) => p.id.equals(paymentModeId))).write(updates);
+
+      return const Result.ok(null);
+    } catch (e, stack) {
+      _log.severe('Error updating payment mode', e, stack);
+      return Result.error(Exception(e.toString()));
+    }
   }
 
   // Delete payment mode
-  Future<bool> deletePaymentMode(String paymentModeId) async {
-    // Check if payment mode is used in any transactions
-    final transactionCount = await _getTransactionCount(paymentModeId);
-    if (transactionCount > 0) {
-      return false;
+  Future<Result<void>> deletePaymentMode(String paymentModeId) async {
+    try {
+      // Check if payment mode is used in any transactions
+      final transactionCount = await _getTransactionCount(paymentModeId);
+      if (transactionCount > 0) {
+        return Result.error(
+          Exception(
+            'Cannot delete payment mode as it is used in $transactionCount transactions',
+          ),
+        );
+      }
+
+      await (_database.update(
+        _database.paymentModes,
+      )..where((p) => p.id.equals(paymentModeId))).write(
+        PaymentModesCompanion(
+          deletedAt: Value(DateTime.now()),
+          updatedAt: Value(DateTime.now()),
+          syncStatus: const Value(AppConstants.syncStatusPending),
+        ),
+      );
+
+      return const Result.ok(null);
+    } catch (e, stack) {
+      _log.severe('Error deleting payment mode', e, stack);
+      return Result.error(Exception(e.toString()));
     }
-
-    await (_database.update(
-      _database.paymentModes,
-    )..where((p) => p.id.equals(paymentModeId))).write(
-      PaymentModesCompanion(
-        deletedAt: Value(DateTime.now()),
-        updatedAt: Value(DateTime.now()),
-        syncStatus: const Value(AppConstants.syncStatusPending),
-      ),
-    );
-
-    return true;
   }
 
   Future<int> _getTransactionCount(String paymentModeId) async {
@@ -156,23 +234,33 @@ class PaymentModesRepository {
   }
 
   // Get usage stats
-  Future<PaymentModeStats> getPaymentModeStats(String paymentModeId) async {
-    final transactions =
-        await (_database.select(_database.transactions)..where(
-              (t) =>
-                  t.paymentModeId.equals(paymentModeId) & t.deletedAt.isNull(),
-            ))
-            .get();
+  Future<Result<PaymentModeStats>> getPaymentModeStats(
+    String paymentModeId,
+  ) async {
+    try {
+      final transactions =
+          await (_database.select(_database.transactions)..where(
+                (t) =>
+                    t.paymentModeId.equals(paymentModeId) &
+                    t.deletedAt.isNull(),
+              ))
+              .get();
 
-    double totalAmount = 0;
-    for (var transaction in transactions) {
-      totalAmount += transaction.amount;
+      double totalAmount = 0;
+      for (var transaction in transactions) {
+        totalAmount += transaction.amount;
+      }
+
+      return Result.ok(
+        PaymentModeStats(
+          transactionCount: transactions.length,
+          totalAmount: totalAmount,
+        ),
+      );
+    } catch (e, stack) {
+      _log.severe('Error getting payment mode stats', e, stack);
+      return Result.error(Exception(e.toString()));
     }
-
-    return PaymentModeStats(
-      transactionCount: transactions.length,
-      totalAmount: totalAmount,
-    );
   }
 }
 

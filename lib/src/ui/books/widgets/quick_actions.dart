@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../config/constants/app_constants.dart';
+
 class QuickActions extends StatelessWidget {
   final String bookId;
   final String bookName;
@@ -22,10 +24,9 @@ class QuickActions extends StatelessWidget {
                 label: 'Add Income',
                 color: Colors.green,
                 onTap: () {
-                  // context.goToAddTransaction(
-                  //   bookId,
-                  //   type: AppConstants.transactionTypeIncome,
-                  // );
+                  context.push(
+                    '/books/$bookId/transactions/add?type=${AppConstants.transactionTypeIncome}',
+                  );
                 },
               ),
             ),
@@ -36,10 +37,9 @@ class QuickActions extends StatelessWidget {
                 label: 'Add Expense',
                 color: Colors.red,
                 onTap: () {
-                  // context.goToAddTransaction(
-                  //   bookId,
-                  //   type: AppConstants.transactionTypeExpense,
-                  // );
+                  context.push(
+                    '/books/$bookId/transactions/add?type=${AppConstants.transactionTypeExpense}',
+                  );
                 },
               ),
             ),

@@ -5,14 +5,29 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../config/constants/app_constants.dart';
+import '../../../data/categories/models/category_model.dart';
+import '../../../data/categories/repositories/category_repository.dart';
+import '../../../data/contacts/models/contact_model.dart';
+import '../../../data/contacts/repositories/contacts_repository.dart';
+import '../../../data/payment_methods/models/payment_mode_model.dart';
+import '../../../data/payment_methods/repositories/payment_modes_repository.dart';
 import '../../../data/transactions/repositories/transactions_repository.dart';
+import '../../../utils/command.dart';
+import '../../../utils/result.dart';
 import '../../core/theme/app_theme.dart';
 import '../view_models/edit_transaction_view_model.dart';
 
 class EditTransactionScreen extends StatefulWidget {
-  final String transactionId;
+  final String bookId;
+  final String? transactionId;
+  final String? initialType;
 
-  const EditTransactionScreen({super.key, required this.transactionId});
+  const EditTransactionScreen({
+    super.key,
+    required this.bookId,
+    this.transactionId,
+    this.initialType,
+  });
 
   @override
   State<EditTransactionScreen> createState() => _EditTransactionScreenState();
@@ -20,19 +35,64 @@ class EditTransactionScreen extends StatefulWidget {
 
 class _EditTransactionScreenState extends State<EditTransactionScreen> {
   late EditTransactionViewModel _viewModel;
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _amountController;
+  late final TextEditingController _descriptionController;
+  late final TextEditingController _remarksController;
 
   @override
   void initState() {
     super.initState();
-    final transactionsRepository = context.read<TransactionsRepository>();
+    _amountController = TextEditingController();
+    _descriptionController = TextEditingController();
+    _remarksController = TextEditingController();
+
     _viewModel = EditTransactionViewModel(
-      transactionsRepository: transactionsRepository,
+      repository: context.read<TransactionsRepository>(),
+      categoriesRepository: context.read<CategoriesRepository>(),
+      paymentModesRepository: context.read<PaymentModesRepository>(),
+      contactsRepository: context.read<ContactsRepository>(),
+      bookId: widget.bookId,
       transactionId: widget.transactionId,
+      initialType: widget.initialType,
     );
+
+    _viewModel.loadDataCommand.addListener(_onDataLoaded);
+    _amountController.addListener(
+      () => _viewModel.setAmount(_amountController.text),
+    );
+    _descriptionController.addListener(
+      () => _viewModel.setDescription(_descriptionController.text),
+    );
+    _remarksController.addListener(
+      () => _viewModel.setRemarks(_remarksController.text),
+    );
+  }
+
+  void _onDataLoaded() {
+    if (_viewModel.loadDataCommand.completed) {
+      final result = _viewModel.loadDataCommand.result;
+      if (result is Ok) {
+        if (_amountController.text.isEmpty && _viewModel.amount.isNotEmpty) {
+          _amountController.text = _viewModel.amount;
+        }
+        if (_descriptionController.text.isEmpty &&
+            _viewModel.description.isNotEmpty) {
+          _descriptionController.text = _viewModel.description;
+        }
+        if (_remarksController.text.isEmpty && _viewModel.remarks.isNotEmpty) {
+          _remarksController.text = _viewModel.remarks;
+        }
+      }
+    }
   }
 
   @override
   void dispose() {
+    _viewModel.loadDataCommand.removeListener(_onDataLoaded);
+    _amountController.dispose();
+    _descriptionController.dispose();
+    _remarksController.dispose();
     _viewModel.dispose();
     super.dispose();
   }
@@ -40,165 +100,150 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit Transaction')),
-      body: ListenableBuilder(
-        listenable: _viewModel,
-        builder: (context, _) {
-          if (_viewModel.isLoading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          if (_viewModel.originalTransaction == null) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error_outline, size: 48),
-                  const SizedBox(height: 16),
-                  Text(
-                    _viewModel.errorMessage ?? 'Transaction not found',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () => context.pop(),
-                    child: const Text('Go Back'),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Form(
-              key: _viewModel.formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Transaction Type Selector
-                  _buildTransactionTypeSelector(),
-                  const SizedBox(height: 24),
-
-                  // Amount Field
-                  TextFormField(
-                    controller: _viewModel.amountController,
-                    decoration: const InputDecoration(
-                      labelText: 'Amount *',
-                      // prefixText: '₹ ',
-                      prefixIcon: Icon(Icons.currency_rupee),
-                      hintText: '0.00',
-                    ),
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(
-                        RegExp(r'^\d+\.?\d{0,2}'),
-                      ),
-                    ],
-                    validator: _viewModel.validateAmount,
-                    enabled: !_viewModel.isSaving,
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Description Field
-                  TextFormField(
-                    controller: _viewModel.descriptionController,
-                    decoration: const InputDecoration(
-                      labelText: 'Description *',
-                      prefixIcon: Icon(Icons.description),
-                      hintText: 'Enter transaction description',
-                    ),
-                    textCapitalization: TextCapitalization.sentences,
-                    validator: _viewModel.validateDescription,
-                    enabled: !_viewModel.isSaving,
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Date Picker
-                  _buildDatePicker(),
-                  const SizedBox(height: 16),
-
-                  // Category Selector
-                  _buildCategorySelector(),
-                  const SizedBox(height: 16),
-
-                  // Payment Mode Selector
-                  _buildPaymentModeSelector(),
-                  const SizedBox(height: 16),
-
-                  // Contact Selector
-                  _buildContactSelector(),
-                  const SizedBox(height: 16),
-
-                  // Remarks Field
-                  TextFormField(
-                    controller: _viewModel.remarksController,
-                    decoration: const InputDecoration(
-                      labelText: 'Remarks (Optional)',
-                      prefixIcon: Icon(Icons.note),
-                      hintText: 'Add additional notes',
-                      alignLabelWithHint: true,
-                    ),
-                    maxLines: 3,
-                    textCapitalization: TextCapitalization.sentences,
-                    enabled: !_viewModel.isSaving,
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Error Message
-                  if (_viewModel.errorMessage != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.error_outline,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onErrorContainer,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _viewModel.errorMessage!,
-                              style: TextStyle(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onErrorContainer,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-
-                  // Save Button
-                  ElevatedButton(
-                    onPressed: _viewModel.isSaving ? null : _updateTransaction,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: _viewModel.isSaving
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Save Changes'),
-                  ),
-                ],
-              ),
-            ),
+      appBar: AppBar(
+        title: Text(
+          widget.transactionId == null ? 'Add Transaction' : 'Edit Transaction',
+        ),
+      ),
+      body: CommandListener(
+        command: _viewModel.saveTransactionCommand,
+        onSuccess: (_) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Transaction saved successfully')),
           );
+          context.pop();
         },
+        onError: (error) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(error.toString())));
+        },
+        child: ListenableBuilder(
+          listenable: _viewModel.loadDataCommand,
+          builder: (context, _) {
+            if (_viewModel.loadDataCommand.running) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (_viewModel.loadDataCommand.error) {
+              return Center(
+                child: Text(
+                  'Error loading data: ${_viewModel.loadDataCommand.result?.toString()}',
+                ),
+              );
+            }
+
+            return ListenableBuilder(
+              listenable: _viewModel,
+              builder: (context, _) {
+                // Double check if data loaded but empty lists (edge case handling)
+                if (_viewModel.categories.isEmpty &&
+                    !_viewModel.loadDataCommand.running &&
+                    _viewModel.loadDataCommand.completed) {
+                  // Maybe show a message that categories are needed
+                }
+
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildTransactionTypeSelector(),
+                        const SizedBox(height: 24),
+                        TextFormField(
+                          controller: _amountController,
+                          decoration: const InputDecoration(
+                            labelText: 'Amount *',
+                            prefixIcon: Icon(Icons.currency_rupee),
+                            hintText: '0.00',
+                          ),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d+\.?\d{0,2}'),
+                            ),
+                          ],
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Please enter amount';
+                            }
+                            if (double.tryParse(value) == null) {
+                              return 'Invalid amount';
+                            }
+                            return null;
+                          },
+                          enabled: !_viewModel.saveTransactionCommand.running,
+                        ),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _descriptionController,
+                          decoration: const InputDecoration(
+                            labelText: 'Description *',
+                            prefixIcon: Icon(Icons.description),
+                            hintText: 'Enter transaction description',
+                          ),
+                          textCapitalization: TextCapitalization.sentences,
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Please enter description';
+                            }
+                            return null;
+                          },
+                          enabled: !_viewModel.saveTransactionCommand.running,
+                        ),
+                        const SizedBox(height: 16),
+                        _buildDatePicker(),
+                        const SizedBox(height: 16),
+                        _buildCategorySelector(),
+                        const SizedBox(height: 16),
+                        _buildPaymentModeSelector(),
+                        const SizedBox(height: 16),
+                        _buildContactSelector(),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _remarksController,
+                          decoration: const InputDecoration(
+                            labelText: 'Remarks (Optional)',
+                            prefixIcon: Icon(Icons.note),
+                            hintText: 'Add additional notes',
+                          ),
+                          maxLines: 3,
+                          textCapitalization: TextCapitalization.sentences,
+                          enabled: !_viewModel.saveTransactionCommand.running,
+                        ),
+                        const SizedBox(height: 24),
+                        ElevatedButton(
+                          onPressed: _viewModel.saveTransactionCommand.running
+                              ? null
+                              : () {
+                                  if (_formKey.currentState!.validate()) {
+                                    _viewModel.saveTransactionCommand.execute();
+                                  }
+                                },
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                          ),
+                          child: _viewModel.saveTransactionCommand.running
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Save Changes'),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }
@@ -230,7 +275,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
               ],
               selected: {_viewModel.transactionType},
               onSelectionChanged: (Set<String> newSelection) {
-                _viewModel.setTransactionType(newSelection.first);
+                if (!_viewModel.saveTransactionCommand.running) {
+                  _viewModel.setTransactionType(newSelection.first);
+                }
               },
               style: ButtonStyle(
                 backgroundColor: WidgetStateProperty.resolveWith((states) {
@@ -252,7 +299,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
 
   Widget _buildDatePicker() {
     return InkWell(
-      onTap: _viewModel.isSaving ? null : _selectDate,
+      onTap: _viewModel.saveTransactionCommand.running ? null : _selectDate,
       borderRadius: BorderRadius.circular(12),
       child: InputDecorator(
         decoration: const InputDecoration(
@@ -269,7 +316,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
 
   Widget _buildCategorySelector() {
     return InkWell(
-      onTap: _viewModel.isSaving ? null : _selectCategory,
+      onTap: _viewModel.saveTransactionCommand.running ? null : _selectCategory,
       borderRadius: BorderRadius.circular(12),
       child: InputDecorator(
         decoration: const InputDecoration(
@@ -299,7 +346,9 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
 
   Widget _buildPaymentModeSelector() {
     return InkWell(
-      onTap: _viewModel.isSaving ? null : _selectPaymentMode,
+      onTap: _viewModel.saveTransactionCommand.running
+          ? null
+          : _selectPaymentMode,
       borderRadius: BorderRadius.circular(12),
       child: InputDecorator(
         decoration: const InputDecoration(
@@ -329,7 +378,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
 
   Widget _buildContactSelector() {
     return InkWell(
-      onTap: _viewModel.isSaving ? null : _selectContact,
+      onTap: _viewModel.saveTransactionCommand.running ? null : _selectContact,
       borderRadius: BorderRadius.circular(12),
       child: InputDecorator(
         decoration: const InputDecoration(
@@ -362,7 +411,6 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       firstDate: DateTime(2000),
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
-
     if (picked != null) {
       _viewModel.setDate(picked);
     }
@@ -378,7 +426,6 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             : 0,
       ),
     );
-
     if (selected != null) {
       _viewModel.setCategory(_viewModel.categories[selected]);
     }
@@ -394,7 +441,6 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             : 0,
       ),
     );
-
     if (selected != null) {
       _viewModel.setPaymentMode(_viewModel.paymentModes[selected]);
     }
@@ -406,23 +452,14 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       builder: (context) =>
           _ContactSelectorSheet(contacts: _viewModel.contacts),
     );
-
-    if (selected != null && selected >= 0) {
+    if (selected != null) {
       _viewModel.setContact(_viewModel.contacts[selected]);
-    }
-  }
-
-  Future<void> _updateTransaction() async {
-    final success = await _viewModel.updateTransaction();
-    if (success && mounted) {
-      context.pop(true); // Return true to indicate success
     }
   }
 }
 
-// Bottom sheet widgets (same as add_transaction_screen.dart)
 class _CategorySelectorSheet extends StatelessWidget {
-  final List categories;
+  final List<CategoryModel> categories;
   final int selectedIndex;
 
   const _CategorySelectorSheet({
@@ -470,7 +507,7 @@ class _CategorySelectorSheet extends StatelessWidget {
 }
 
 class _PaymentModeSelectorSheet extends StatelessWidget {
-  final List paymentModes;
+  final List<PaymentModeModel> paymentModes;
   final int selectedIndex;
 
   const _PaymentModeSelectorSheet({
@@ -518,7 +555,7 @@ class _PaymentModeSelectorSheet extends StatelessWidget {
 }
 
 class _ContactSelectorSheet extends StatelessWidget {
-  final List contacts;
+  final List<ContactModel> contacts;
 
   const _ContactSelectorSheet({required this.contacts});
 

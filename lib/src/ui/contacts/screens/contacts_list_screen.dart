@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../data/contacts/models/contact_model.dart';
 import '../../../data/contacts/repositories/contacts_repository.dart';
-import '../view_models/contacts_view_model.dart';
+import '../view_models/contacts_list_view_model.dart';
 
 class ContactsListScreen extends StatelessWidget {
   final String bookId;
@@ -13,7 +14,7 @@ class ContactsListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (context) => ContactsViewModel(
+      create: (context) => ContactsListViewModel(
         repository: context.read<ContactsRepository>(),
         bookId: bookId,
       ),
@@ -41,10 +42,10 @@ class _ContactsListViewState extends State<_ContactsListView> {
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.watch<ContactsViewModel>();
+    final viewModel = context.watch<ContactsListViewModel>();
 
     return Scaffold(
-      appBar: AppBar(title: Text('Contacts')),
+      appBar: AppBar(title: const Text('Contacts')),
       body: Column(
         children: [
           // Search bar
@@ -78,7 +79,7 @@ class _ContactsListViewState extends State<_ContactsListView> {
                     _isSearching = false;
                   });
                 } else {
-                  viewModel.searchContacts(value);
+                  viewModel.searchContactsCommand.execute(value);
                   setState(() {
                     _isSearching = true;
                   });
@@ -97,15 +98,15 @@ class _ContactsListViewState extends State<_ContactsListView> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          // context.goToAddContact(viewModel.bookId);
+          context.go('/books/${viewModel.bookId}/contacts/add');
         },
         child: const Icon(Icons.add),
       ),
     );
   }
 
-  Widget _buildSearchResults(ContactsViewModel viewModel) {
-    if (viewModel.isLoading) {
+  Widget _buildSearchResults(ContactsListViewModel viewModel) {
+    if (viewModel.searchContactsCommand.running) {
       return const Center(child: CircularProgressIndicator());
     }
 
@@ -128,12 +129,12 @@ class _ContactsListViewState extends State<_ContactsListView> {
       itemCount: results.length,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       itemBuilder: (context, index) {
-        return _buildContactCard(results[index], viewModel.bookId);
+        return _buildContactCard(context, results[index]);
       },
     );
   }
 
-  Widget _buildContactsList(ContactsViewModel viewModel) {
+  Widget _buildContactsList(ContactsListViewModel viewModel) {
     return StreamBuilder<List<ContactModel>>(
       stream: viewModel.watchContacts(),
       builder: (context, snapshot) {
@@ -173,14 +174,14 @@ class _ContactsListViewState extends State<_ContactsListView> {
           itemCount: contacts.length,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           itemBuilder: (context, index) {
-            return _buildContactCard(contacts[index], viewModel.bookId);
+            return _buildContactCard(context, contacts[index]);
           },
         );
       },
     );
   }
 
-  Widget _buildContactCard(ContactModel contact, String bookId) {
+  Widget _buildContactCard(BuildContext context, ContactModel contact) {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
@@ -217,7 +218,7 @@ class _ContactsListViewState extends State<_ContactsListView> {
           ],
         ),
         onTap: () {
-          // context.goToContactDetail(bookId, contact.id);
+          context.push('/books/${contact.bookId}/contacts/${contact.id}');
         },
       ),
     );

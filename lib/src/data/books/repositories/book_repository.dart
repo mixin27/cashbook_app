@@ -1,57 +1,69 @@
 import 'package:drift/drift.dart';
+import 'package:logging/logging.dart';
 
 import '../../../config/constants/app_constants.dart';
+import '../../../utils/result.dart';
 import '../../../utils/uuid_generator.dart';
 import '../../database/app_database.dart';
 import '../models/book_model.dart';
 
 class BooksRepository {
   final AppDatabase _database;
+  final _log = Logger('BooksRepository');
 
   BooksRepository({required AppDatabase database}) : _database = database;
 
   // Create a new book with default categories and payment modes
-  Future<BookModel> createBook({
+  Future<Result<BookModel>> createBook({
     required String userId,
     required String name,
     String? description,
   }) async {
-    final bookId = UuidGenerator.generate();
-    final now = DateTime.now();
+    try {
+      final bookId = UuidGenerator.generate();
+      final now = DateTime.now();
 
-    // Insert book
-    await _database
-        .into(_database.books)
-        .insert(
-          BooksCompanion.insert(
-            id: bookId,
-            userId: userId,
-            name: name,
-            description: Value(description),
-            isArchived: const Value(false),
-            createdAt: now,
-            updatedAt: now,
-            syncStatus: const Value(AppConstants.syncStatusLocal),
-            deletedAt: const Value(null),
-          ),
-        );
+      // Insert book
+      await _database
+          .into(_database.books)
+          .insert(
+            BooksCompanion.insert(
+              id: bookId,
+              userId: userId,
+              name: name,
+              description: Value(description),
+              isArchived: const Value(false),
+              createdAt: now,
+              updatedAt: now,
+              syncStatus: const Value(AppConstants.syncStatusLocal),
+              deletedAt: const Value(null),
+            ),
+          );
 
-    // Create default categories
-    await _createDefaultCategories(bookId);
+      // Create default categories
+      await _createDefaultCategories(bookId);
 
-    // Create default payment modes
-    await _createDefaultPaymentModes(bookId);
+      // Create default payment modes
+      await _createDefaultPaymentModes(bookId);
 
-    return BookModel(
-      id: bookId,
-      userId: userId,
-      name: name,
-      description: description,
-      isArchived: false,
-      createdAt: now,
-      updatedAt: now,
-      syncStatus: AppConstants.syncStatusLocal,
-    );
+      _log.info('Book created successfully: $bookId');
+
+      return Result.ok(
+        BookModel(
+          id: bookId,
+          userId: userId,
+          name: name,
+          description: description,
+          isArchived: false,
+          createdAt: now,
+          updatedAt: now,
+          syncStatus: AppConstants.syncStatusLocal,
+        ),
+      );
+    } catch (e, stackTrace) {
+      _log.severe('Error creating book', e, stackTrace);
+      return Result.error(Exception('Failed to create book: $e'));
+    }
   }
 
   // Create default income categories
@@ -174,112 +186,148 @@ class BooksRepository {
   }
 
   // Get a single book by ID
-  Future<BookModel?> getBookById(String bookId) async {
-    final query = _database.select(_database.books)
-      ..where((b) => b.id.equals(bookId) & b.deletedAt.isNull());
+  Future<Result<BookModel?>> getBookById(String bookId) async {
+    try {
+      final query = _database.select(_database.books)
+        ..where((b) => b.id.equals(bookId) & b.deletedAt.isNull());
 
-    final book = await query.getSingleOrNull();
-    if (book == null) return null;
+      final book = await query.getSingleOrNull();
+      if (book == null) {
+        return Result.ok(null);
+      }
 
-    return BookModel(
-      id: book.id,
-      userId: book.userId,
-      name: book.name,
-      description: book.description,
-      isArchived: book.isArchived,
-      createdAt: book.createdAt,
-      updatedAt: book.updatedAt,
-      syncStatus: book.syncStatus,
-    );
+      return Result.ok(
+        BookModel(
+          id: book.id,
+          userId: book.userId,
+          name: book.name,
+          description: book.description,
+          isArchived: book.isArchived,
+          createdAt: book.createdAt,
+          updatedAt: book.updatedAt,
+          syncStatus: book.syncStatus,
+        ),
+      );
+    } catch (e, stackTrace) {
+      _log.severe('Error getting book by id', e, stackTrace);
+      return Result.error(Exception('Failed to get book: $e'));
+    }
   }
 
   // Update book
-  Future<void> updateBook({
+  Future<Result<void>> updateBook({
     required String bookId,
     String? name,
     String? description,
     bool? isArchived,
   }) async {
-    final updates = BooksCompanion(
-      id: Value(bookId),
-      name: name != null ? Value(name) : const Value.absent(),
-      description: description != null
-          ? Value(description)
-          : const Value.absent(),
-      isArchived: isArchived != null ? Value(isArchived) : const Value.absent(),
-      updatedAt: Value(DateTime.now()),
-      syncStatus: const Value(AppConstants.syncStatusPending),
-    );
+    try {
+      final updates = BooksCompanion(
+        id: Value(bookId),
+        name: name != null ? Value(name) : const Value.absent(),
+        description: description != null
+            ? Value(description)
+            : const Value.absent(),
+        isArchived: isArchived != null
+            ? Value(isArchived)
+            : const Value.absent(),
+        updatedAt: Value(DateTime.now()),
+        syncStatus: const Value(AppConstants.syncStatusPending),
+      );
 
-    await (_database.update(
-      _database.books,
-    )..where((b) => b.id.equals(bookId))).write(updates);
+      await (_database.update(
+        _database.books,
+      )..where((b) => b.id.equals(bookId))).write(updates);
+
+      return Result.ok(null);
+    } catch (e, stackTrace) {
+      _log.severe('Error updating book', e, stackTrace);
+      return Result.error(Exception('Failed to update book: $e'));
+    }
   }
 
   // Archive book
-  Future<void> archiveBook(String bookId) async {
-    await updateBook(bookId: bookId, isArchived: true);
+  Future<Result<void>> archiveBook(String bookId) async {
+    return updateBook(bookId: bookId, isArchived: true);
   }
 
   // Unarchive book
-  Future<void> unarchiveBook(String bookId) async {
-    await updateBook(bookId: bookId, isArchived: false);
+  Future<Result<void>> unarchiveBook(String bookId) async {
+    return updateBook(bookId: bookId, isArchived: false);
   }
 
   // Soft delete book
-  Future<void> deleteBook(String bookId) async {
-    await (_database.update(
-      _database.books,
-    )..where((b) => b.id.equals(bookId))).write(
-      BooksCompanion(
-        deletedAt: Value(DateTime.now()),
-        updatedAt: Value(DateTime.now()),
-        syncStatus: const Value(AppConstants.syncStatusPending),
-      ),
-    );
+  Future<Result<void>> deleteBook(String bookId) async {
+    try {
+      await (_database.update(
+        _database.books,
+      )..where((b) => b.id.equals(bookId))).write(
+        BooksCompanion(
+          deletedAt: Value(DateTime.now()),
+          updatedAt: Value(DateTime.now()),
+          syncStatus: const Value(AppConstants.syncStatusPending),
+        ),
+      );
+      return Result.ok(null);
+    } catch (e, stackTrace) {
+      _log.severe('Error deleting book', e, stackTrace);
+      return Result.error(Exception('Failed to delete book: $e'));
+    }
   }
 
   // Get book statistics
-  Future<BookStats> getBookStats(String bookId) async {
-    // Get total transactions count
-    final transactionsQuery = _database.select(_database.transactions)
-      ..where((t) => t.bookId.equals(bookId) & t.deletedAt.isNull());
-    final transactions = await transactionsQuery.get();
+  Future<Result<BookStats>> getBookStats(String bookId) async {
+    try {
+      // Get total transactions count
+      final transactionsQuery = _database.select(_database.transactions)
+        ..where((t) => t.bookId.equals(bookId) & t.deletedAt.isNull());
+      final transactions = await transactionsQuery.get();
 
-    // Calculate income and expense
-    double totalIncome = 0;
-    double totalExpense = 0;
-    int incomeCount = 0;
-    int expenseCount = 0;
+      // Calculate income and expense
+      double totalIncome = 0;
+      double totalExpense = 0;
+      int incomeCount = 0;
+      int expenseCount = 0;
 
-    for (var transaction in transactions) {
-      if (transaction.type == AppConstants.transactionTypeIncome) {
-        totalIncome += transaction.amount;
-        incomeCount++;
-      } else {
-        totalExpense += transaction.amount;
-        expenseCount++;
+      for (var transaction in transactions) {
+        if (transaction.type == AppConstants.transactionTypeIncome) {
+          totalIncome += transaction.amount;
+          incomeCount++;
+        } else {
+          totalExpense += transaction.amount;
+          expenseCount++;
+        }
       }
-    }
 
-    return BookStats(
-      totalIncome: totalIncome,
-      totalExpense: totalExpense,
-      balance: totalIncome - totalExpense,
-      incomeCount: incomeCount,
-      expenseCount: expenseCount,
-      totalTransactions: transactions.length,
-    );
+      return Result.ok(
+        BookStats(
+          totalIncome: totalIncome,
+          totalExpense: totalExpense,
+          balance: totalIncome - totalExpense,
+          incomeCount: incomeCount,
+          expenseCount: expenseCount,
+          totalTransactions: transactions.length,
+        ),
+      );
+    } catch (e, stackTrace) {
+      _log.severe('Error getting book stats', e, stackTrace);
+      return Result.error(Exception('Failed to get book stats: $e'));
+    }
   }
 
   // Check if user has any books
-  Future<bool> hasBooks(String userId) async {
-    final query = _database.select(_database.books)
-      ..where((b) => b.userId.equals(userId) & b.deletedAt.isNull())
-      ..limit(1);
+  Future<Result<bool>> hasBooks(String userId) async {
+    try {
+      final query = _database.select(_database.books)
+        ..where((b) => b.userId.equals(userId) & b.deletedAt.isNull())
+        ..limit(1);
 
-    final books = await query.get();
-    return books.isNotEmpty;
+      final books = await query.get();
+      return Result.ok(books.isNotEmpty);
+    } catch (e, stackTrace) {
+      _log.severe('Error checking if user has books', e, stackTrace);
+      return Result.error(Exception('Failed to check books: $e'));
+    }
   }
 }
 

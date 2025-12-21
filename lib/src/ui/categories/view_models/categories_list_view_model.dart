@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'package:logging/logging.dart';
+
 import '../../../config/constants/app_constants.dart';
 import '../../../data/categories/models/category_model.dart';
 import '../../../data/categories/repositories/category_repository.dart';
+import '../../../utils/command.dart';
+import '../../../utils/result.dart';
 
 class CategoriesListViewModel extends ChangeNotifier {
   final CategoriesRepository _categoriesRepository;
@@ -25,12 +29,17 @@ class CategoriesListViewModel extends ChangeNotifier {
       ? _incomeCategories
       : _expenseCategories;
 
+  late Command1<void, String> deleteCategoryCommand;
+
+  final _log = Logger('CategoriesListViewModel');
+
   CategoriesListViewModel({
     required CategoriesRepository categoriesRepository,
     required String bookId,
   }) : _categoriesRepository = categoriesRepository,
        _bookId = bookId {
     _loadCategories();
+    deleteCategoryCommand = Command1(_deleteCategory);
   }
 
   void _loadCategories() {
@@ -55,17 +64,23 @@ class CategoriesListViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> deleteCategory(String categoryId) async {
+  Future<Result<void>> _deleteCategory(String categoryId) async {
     try {
-      final success = await _categoriesRepository.deleteCategory(categoryId);
-      return success;
+      final result = await _categoriesRepository.deleteCategory(categoryId);
+      switch (result) {
+        case Ok():
+          return Result.ok(null);
+        case Error():
+          _log.warning('Error deleting category', result.error);
+          return Result.error(result.error);
+      }
     } catch (e) {
-      debugPrint('Error deleting category: $e');
-      return false;
+      _log.severe('Error deleting category: $e');
+      return Result.error(Exception(e.toString()));
     }
   }
 
-  Future<CategoryStats> getCategoryStats(String categoryId) async {
+  Future<Result<CategoryStats>> getCategoryStats(String categoryId) async {
     return await _categoriesRepository.getCategoryStats(categoryId);
   }
 }

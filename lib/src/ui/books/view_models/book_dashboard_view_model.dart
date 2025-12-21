@@ -1,12 +1,14 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart'; // ChangeNotifier
 
 import '../../../config/constants/app_constants.dart';
 import '../../../data/books/repositories/book_repository.dart';
 import '../../../data/transactions/models/transaction_model.dart';
 import '../../../data/transactions/repositories/transactions_repository.dart';
 import '../../../domain/models/transaction/transaction_filter.dart';
+import '../../../utils/command.dart';
+import '../../../utils/result.dart'; // Result, Ok, Error
 
 class BookDashboardViewModel extends ChangeNotifier {
   final BooksRepository _booksRepository;
@@ -28,8 +30,22 @@ class BookDashboardViewModel extends ChangeNotifier {
     _init();
   }
 
-  bool _isLoading = true;
-  String? _error;
+  late final Command0 loadDataCommand;
+
+  // bool _isLoading = true; // Replaced by Command
+  // String? _error; // Replaced by Command helpers or local state if needed
+  // Using Command's state for loading/error
+
+  bool get isLoading => loadDataCommand.running;
+
+  // Helper to get error message if any
+  String? get error {
+    if (loadDataCommand.result is Error) {
+      return (loadDataCommand.result as Error).error.toString();
+    }
+    return null;
+  }
+
   BookStats? _stats;
   List<TransactionWithDetails> _recentTransactions = [];
   final Map<String, double> _categoryExpenses = {};
@@ -37,8 +53,6 @@ class BookDashboardViewModel extends ChangeNotifier {
   List<DailyTransaction> _last7Days = [];
   DateRange _selectedRange = DateRange.week;
 
-  bool get isLoading => _isLoading;
-  String? get error => _error;
   BookStats? get stats => _stats;
   List<TransactionWithDetails> get recentTransactions => _recentTransactions;
   Map<String, double> get categoryExpenses => _categoryExpenses;
@@ -47,29 +61,32 @@ class BookDashboardViewModel extends ChangeNotifier {
   DateRange get selectedRange => _selectedRange;
 
   Future<void> _init() async {
-    await loadDashboardData();
+    loadDataCommand = Command0(_loadDashboardData);
+    loadDataCommand.addListener(notifyListeners);
+    await loadDataCommand.execute();
   }
 
-  Future<void> loadDashboardData() async {
+  Future<Result<void>> _loadDashboardData() async {
     try {
-      _isLoading = true;
-      notifyListeners();
-
       // Load book stats
-      _stats = await _booksRepository.getBookStats(bookId);
+      final statsResult = await _booksRepository.getBookStats(bookId);
+      switch (statsResult) {
+        case Ok<BookStats>():
+          _stats = statsResult.value;
+        case Error<BookStats>():
+          return Result.error(statsResult.error);
+      }
 
       // Load data based on selected range
       await _loadDataForRange();
 
-      _error = null;
-      _isLoading = false;
-      notifyListeners();
+      return Result.ok(null);
     } catch (e) {
-      _error = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      return Result.error(Exception(e.toString()));
     }
   }
+
+  // Future<void> loadDashboardData() async { ... } // Removed
 
   Future<void> _loadDataForRange() async {
     final now = DateTime.now();
@@ -194,11 +211,11 @@ class BookDashboardViewModel extends ChangeNotifier {
 
   void changeRange(DateRange range) {
     _selectedRange = range;
-    loadDashboardData();
+    loadDataCommand.execute();
   }
 
   void refresh() {
-    loadDashboardData();
+    loadDataCommand.execute();
   }
 }
 

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../data/books/models/book_model.dart';
 import '../../../data/books/repositories/book_repository.dart';
+import '../../../utils/command.dart';
+import '../../../utils/result.dart';
 
 class BookDetailViewModel extends ChangeNotifier {
   final BooksRepository _booksRepository;
@@ -9,37 +11,54 @@ class BookDetailViewModel extends ChangeNotifier {
 
   BookModel? _book;
   BookStats? _stats;
-  bool _isLoading = false;
-  String? _errorMessage;
+
+  late final Command0 loadBookCommand;
 
   BookModel? get book => _book;
   BookStats? get stats => _stats;
-  bool get isLoading => _isLoading;
-  String? get errorMessage => _errorMessage;
+  bool get isLoading => loadBookCommand.running;
+
+  String? get errorMessage {
+    if (loadBookCommand.result is Error) {
+      return (loadBookCommand.result as Error).error.toString();
+    }
+    return null;
+  }
 
   BookDetailViewModel({
     required BooksRepository booksRepository,
     required String bookId,
   }) : _booksRepository = booksRepository,
-       _bookId = bookId;
+       _bookId = bookId {
+    loadBookCommand = Command0(_loadBookDetails);
+  }
 
-  Future<void> loadBookDetails() async {
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
-
+  Future<Result<void>> _loadBookDetails() async {
     try {
-      _book = await _booksRepository.getBookById(_bookId);
-      if (_book == null) {
-        _errorMessage = 'Book not found';
-      } else {
-        _stats = await _booksRepository.getBookStats(_bookId);
+      final bookResult = await _booksRepository.getBookById(_bookId);
+      switch (bookResult) {
+        case Ok<BookModel?>():
+          _book = bookResult.value;
+          if (_book == null) {
+            return Result.error(Exception('Book not found'));
+          }
+        case Error<BookModel?>():
+          return Result.error(bookResult.error);
       }
+
+      final statsResult = await _booksRepository.getBookStats(_bookId);
+      switch (statsResult) {
+        case Ok<BookStats>():
+          _stats = statsResult.value;
+        case Error<BookStats>():
+          // If stats fail, we can return error or just log it.
+          // For now return error to show retry.
+          return Result.error(statsResult.error);
+      }
+
+      return Result.ok(null);
     } catch (e) {
-      _errorMessage = 'Failed to load book details: $e';
-    } finally {
-      _isLoading = false;
-      notifyListeners();
+      return Result.error(Exception('Failed to load details: $e'));
     }
   }
 }

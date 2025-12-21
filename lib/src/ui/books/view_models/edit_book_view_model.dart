@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../data/books/models/book_model.dart';
 import '../../../data/books/repositories/book_repository.dart';
+import '../../../utils/command.dart';
+import '../../../utils/result.dart';
 
 class EditBookViewModel extends ChangeNotifier {
   final BooksRepository _booksRepository;
@@ -12,20 +14,34 @@ class EditBookViewModel extends ChangeNotifier {
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
 
   BookModel? _book;
-  bool _isLoadingBook = false;
-  bool _isSaving = false;
-  String? _errorMessage;
+
+  late final Command0 loadBookCommand;
+  late final Command0 updateBookCommand;
 
   BookModel? get book => _book;
-  bool get isLoadingBook => _isLoadingBook;
-  bool get isSaving => _isSaving;
-  String? get errorMessage => _errorMessage;
+
+  // Expose command states
+  bool get isLoadingBook => loadBookCommand.running;
+  bool get isSaving => updateBookCommand.running;
+
+  String? get errorMessage {
+    if (loadBookCommand.result is Error) {
+      return (loadBookCommand.result as Error).error.toString();
+    }
+    if (updateBookCommand.result is Error) {
+      return (updateBookCommand.result as Error).error.toString();
+    }
+    return null;
+  }
 
   EditBookViewModel({
     required BooksRepository booksRepository,
     required String bookId,
   }) : _booksRepository = booksRepository,
-       _bookId = bookId;
+       _bookId = bookId {
+    loadBookCommand = Command0(_loadBook);
+    updateBookCommand = Command0(_updateBook);
+  }
 
   @override
   void dispose() {
@@ -34,21 +50,22 @@ class EditBookViewModel extends ChangeNotifier {
     super.dispose();
   }
 
-  Future<void> loadBook() async {
-    _isLoadingBook = true;
-    notifyListeners();
-
+  Future<Result<void>> _loadBook() async {
     try {
-      _book = await _booksRepository.getBookById(_bookId);
-      if (_book != null) {
-        nameController.text = _book!.name;
-        descriptionController.text = _book!.description ?? '';
+      final result = await _booksRepository.getBookById(_bookId);
+      switch (result) {
+        case Ok<BookModel?>():
+          _book = result.value;
+          if (_book != null) {
+            nameController.text = _book!.name;
+            descriptionController.text = _book!.description ?? '';
+          }
+          return Result.ok(null);
+        case Error<BookModel?>():
+          return Result.error(result.error);
       }
     } catch (e) {
-      _errorMessage = 'Failed to load book: $e';
-    } finally {
-      _isLoadingBook = false;
-      notifyListeners();
+      return Result.error(Exception('Failed to load book: $e'));
     }
   }
 
@@ -73,18 +90,13 @@ class EditBookViewModel extends ChangeNotifier {
     return null;
   }
 
-  // Update book command
-  Future<bool> updateBook() async {
+  Future<Result<void>> _updateBook() async {
     if (!formKey.currentState!.validate()) {
-      return false;
+      return Result.error(Exception('Invalid form'));
     }
 
-    _isSaving = true;
-    _errorMessage = null;
-    notifyListeners();
-
     try {
-      await _booksRepository.updateBook(
+      final result = await _booksRepository.updateBook(
         bookId: _bookId,
         name: nameController.text.trim(),
         description: descriptionController.text.trim().isEmpty
@@ -92,14 +104,14 @@ class EditBookViewModel extends ChangeNotifier {
             : descriptionController.text.trim(),
       );
 
-      _isSaving = false;
-      notifyListeners();
-      return true;
+      switch (result) {
+        case Ok():
+          return Result.ok(null);
+        case Error():
+          return Result.error(result.error);
+      }
     } catch (e) {
-      _errorMessage = 'Failed to update book: $e';
-      _isSaving = false;
-      notifyListeners();
-      return false;
+      return Result.error(Exception('Failed to update book: $e'));
     }
   }
 }

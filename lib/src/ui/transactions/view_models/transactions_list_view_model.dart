@@ -5,6 +5,8 @@ import '../../../data/search/repositories/search_repository.dart';
 import '../../../data/transactions/models/transaction_model.dart';
 import '../../../data/transactions/repositories/transactions_repository.dart';
 import '../../../domain/models/transaction/transaction_filter.dart';
+import '../../../utils/command.dart';
+import '../../../utils/result.dart';
 
 class TransactionsListViewModel extends ChangeNotifier {
   final TransactionsRepository _repository;
@@ -16,7 +18,11 @@ class TransactionsListViewModel extends ChangeNotifier {
     required SearchRepository searchRepository,
     required this.bookId,
   }) : _repository = repository,
-       _searchRepository = searchRepository;
+       _searchRepository = searchRepository {
+    deleteTransactionCommand = Command1(_deleteTransaction);
+  }
+
+  late final Command1<void, String> deleteTransactionCommand;
 
   AdvancedTransactionFilters _filters = AdvancedTransactionFilters();
   String _searchQuery = '';
@@ -155,6 +161,10 @@ class TransactionsListViewModel extends ChangeNotifier {
   void clearSearch() {
     _searchQuery = '';
     notifyListeners();
+  }
+
+  Future<Result<void>> _deleteTransaction(String transactionId) async {
+    return _repository.deleteTransaction(transactionId);
   }
 
   Future<Map<String, double>> calculateSummary(

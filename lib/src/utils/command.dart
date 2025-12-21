@@ -1,10 +1,6 @@
-// Copyright 2024 The Flutter team. All rights reserved.
-// Use of this source code is governed by a BSD-style license that can be
-// found in the LICENSE file.
-
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import 'result.dart';
 
@@ -94,4 +90,53 @@ class Command1<T, A> extends Command<T> {
   Future<void> execute(A argument) async {
     await _execute(() => _action(argument));
   }
+}
+
+/// A widget that listens to a [Command] and triggers callbacks when the command completes.
+class CommandListener<T> extends StatefulWidget {
+  const CommandListener({
+    super.key,
+    required this.command,
+    required this.child,
+    this.onSuccess,
+    this.onError,
+  });
+
+  final Command<T> command;
+  final Widget child;
+  final ValueChanged<T>? onSuccess;
+  final ValueChanged<Object>? onError;
+
+  @override
+  State<CommandListener<T>> createState() => _CommandListenerState<T>();
+}
+
+class _CommandListenerState<T> extends State<CommandListener<T>> {
+  @override
+  void initState() {
+    super.initState();
+    widget.command.addListener(_onCommandChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.command.removeListener(_onCommandChanged);
+    super.dispose();
+  }
+
+  void _onCommandChanged() {
+    if (widget.command.completed) {
+      final result = widget.command.result;
+      if (result is Ok<T>) {
+        widget.command.clearResult();
+        widget.onSuccess?.call(result.value);
+      } else if (result is Error<T>) {
+        widget.command.clearResult();
+        widget.onError?.call(result.error);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

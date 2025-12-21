@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../data/books/repositories/book_repository.dart';
+import '../../../utils/command.dart';
+import '../../../utils/result.dart';
 
 class CreateBookViewModel extends ChangeNotifier {
   final BooksRepository _booksRepository;
@@ -10,17 +12,25 @@ class CreateBookViewModel extends ChangeNotifier {
   final TextEditingController descriptionController = TextEditingController();
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
 
-  bool _isLoading = false;
-  String? _errorMessage;
-
-  bool get isLoading => _isLoading;
-  String? get errorMessage => _errorMessage;
+  late final Command0 createBookCommand;
 
   CreateBookViewModel({
     required BooksRepository booksRepository,
     required String userId,
   }) : _booksRepository = booksRepository,
-       _userId = userId;
+       _userId = userId {
+    createBookCommand = Command0(_createBook);
+  }
+
+  bool get isLoading => createBookCommand.running;
+
+  // Expose error from command
+  String? get errorMessage {
+    if (createBookCommand.result is Error) {
+      return (createBookCommand.result as Error).error.toString();
+    }
+    return null;
+  }
 
   @override
   void dispose() {
@@ -50,18 +60,13 @@ class CreateBookViewModel extends ChangeNotifier {
     return null;
   }
 
-  // Create book command
-  Future<bool> createBook() async {
+  Future<Result<void>> _createBook() async {
     if (!formKey.currentState!.validate()) {
-      return false;
+      return Result.error(Exception('Invalid form'));
     }
 
-    _isLoading = true;
-    _errorMessage = null;
-    notifyListeners();
-
     try {
-      await _booksRepository.createBook(
+      final result = await _booksRepository.createBook(
         userId: _userId,
         name: nameController.text.trim(),
         description: descriptionController.text.trim().isEmpty
@@ -69,14 +74,14 @@ class CreateBookViewModel extends ChangeNotifier {
             : descriptionController.text.trim(),
       );
 
-      _isLoading = false;
-      notifyListeners();
-      return true;
+      switch (result) {
+        case Ok():
+          return Result.ok(null);
+        case Error():
+          return Result.error(result.error);
+      }
     } catch (e) {
-      _errorMessage = 'Failed to create book: $e';
-      _isLoading = false;
-      notifyListeners();
-      return false;
+      return Result.error(Exception('Failed to create book: $e'));
     }
   }
 }

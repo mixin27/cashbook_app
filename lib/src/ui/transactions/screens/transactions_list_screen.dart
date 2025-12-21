@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../config/constants/app_constants.dart';
@@ -352,10 +353,13 @@ class _TransactionsListViewState extends State<_TransactionsListView> {
                             transaction: transaction,
                             bookId: viewModel.bookId,
                             onTap: () {
-                              // context.goToTransactionDetail(
-                              //   viewModel.bookId,
-                              //   transaction.transaction.id,
-                              // );
+                              context.pushNamed(
+                                'transaction-detail',
+                                pathParameters: {
+                                  'bookId': viewModel.bookId,
+                                  'transactionId': transaction.transaction.id,
+                                },
+                              );
                             },
                           );
                           // return _TransactionCard(
@@ -409,11 +413,12 @@ class _TransactionsListViewState extends State<_TransactionsListView> {
               ),
               title: const Text('Add Income'),
               onTap: () {
-                Navigator.pop(context);
-                // context.goToAddTransaction(
-                //   bookId,
-                //   type: AppConstants.transactionTypeIncome,
-                // );
+                context.pop();
+                context.goNamed(
+                  'transaction-add',
+                  pathParameters: {'bookId': bookId},
+                  queryParameters: {'type': AppConstants.transactionTypeIncome},
+                );
               },
             ),
             ListTile(
@@ -423,11 +428,14 @@ class _TransactionsListViewState extends State<_TransactionsListView> {
               ),
               title: const Text('Add Expense'),
               onTap: () {
-                Navigator.pop(context);
-                // context.goToAddTransaction(
-                //   bookId,
-                //   type: AppConstants.transactionTypeExpense,
-                // );
+                context.pop();
+                context.goNamed(
+                  'transaction-add',
+                  pathParameters: {'bookId': bookId},
+                  queryParameters: {
+                    'type': AppConstants.transactionTypeExpense,
+                  },
+                );
               },
             ),
           ],

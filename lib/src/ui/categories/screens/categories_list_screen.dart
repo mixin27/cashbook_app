@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../config/constants/app_constants.dart';
 import '../../../data/categories/models/category_model.dart';
 import '../../../data/categories/repositories/category_repository.dart';
+import '../../../utils/result.dart' as res;
 import '../view_models/categories_list_view_model.dart';
 
 class CategoriesListScreen extends StatefulWidget {
@@ -135,11 +137,13 @@ class _CategoriesListScreenState extends State<CategoriesListScreen> {
   }
 
   void _navigateToAddCategory() {
-    // context.goToAddCategory(widget.bookId, _viewModel.selectedType);
+    context.push(
+      '/books/${widget.bookId}/categories/add?type=${_viewModel.selectedType}',
+    );
   }
 
   void _navigateToEditCategory(CategoryModel category) {
-    // context.goToAddCategory(widget.bookId, category.id);
+    context.push('/books/${widget.bookId}/categories/${category.id}/edit');
   }
 
   Future<void> _deleteCategory(CategoryModel category) async {
@@ -151,25 +155,37 @@ class _CategoriesListScreenState extends State<CategoriesListScreen> {
     }
 
     // Get stats first
-    final stats = await _viewModel.getCategoryStats(category.id);
+    final statsResult = await _viewModel.getCategoryStats(category.id);
 
-    if (stats.transactionCount > 0) {
-      if (!mounted) return;
+    // Check if we got stats successfully
+    if (statsResult case res.Ok(value: final stats)) {
+      if (stats.transactionCount > 0) {
+        if (!mounted) return;
 
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Cannot Delete'),
-          content: Text(
-            'This category is used in ${stats.transactionCount} transaction(s). '
-            'Please delete or reassign those transactions first.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('OK'),
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Cannot Delete'),
+            content: Text(
+              'This category is used in ${stats.transactionCount} transaction(s). '
+              'Please delete or reassign those transactions first.',
             ),
-          ],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+    } else if (statsResult case res.Error(error: final error)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to check category usage: $error'),
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
       return;
@@ -198,28 +214,23 @@ class _CategoriesListScreenState extends State<CategoriesListScreen> {
     );
 
     if (confirmed == true && mounted) {
-      try {
-        final success = await _viewModel.deleteCategory(category.id);
-        if (mounted) {
-          if (success) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('${category.name} deleted')));
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Failed to delete category')),
-            );
-          }
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error: $e'),
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-          );
-        }
+      await _viewModel.deleteCategoryCommand.execute(category.id);
+
+      if (!mounted) return;
+
+      if (_viewModel.deleteCategoryCommand.completed) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('${category.name} deleted')));
+      } else if (_viewModel.deleteCategoryCommand.result case res.Error(
+        error: final error,
+      )) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to delete category: $error'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
       }
     }
   }

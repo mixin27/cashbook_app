@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../config/constants/app_constants.dart';
@@ -357,7 +358,9 @@ class _TransactionResultItem extends StatelessWidget {
           ),
         ),
         onTap: () {
-          // context.goToTransactionDetail(bookId, transaction.transaction.id);
+          context.push(
+            '/books/$bookId/transactions/${transaction.transaction.id}',
+          );
         },
       ),
     );
@@ -375,6 +378,9 @@ class _CategoryResultItem extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
+        onTap: () {
+          // context.push('/books/${category.bookId}/categories/${category.id}');
+        },
         leading: CircleAvatar(
           backgroundColor: Color(category.color).withValues(alpha: 0.2),
           child: Text(category.icon, style: const TextStyle(fontSize: 20)),
@@ -415,7 +421,7 @@ class _ContactResultItem extends StatelessWidget {
         title: _HighlightedText(text: contact.name, query: query),
         subtitle: Text(contact.phone ?? contact.email ?? 'No contact info'),
         onTap: () {
-          // context.goToContactDetail(bookId, contact.id);
+          context.push('/books/$bookId/contacts/${contact.id}');
         },
       ),
     );
