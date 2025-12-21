@@ -18,15 +18,20 @@ import '../../presentation/screens/contacts/contact_detail_screen.dart';
 import '../../presentation/screens/contacts/contacts_list_screen.dart';
 import '../../presentation/screens/contacts/edit_contact_screen.dart';
 import '../../presentation/screens/home/book_shell.dart';
+import '../../presentation/screens/home/home_shell.dart';
 import '../../presentation/screens/payment_modes/add_payment_mode_screen.dart';
 import '../../presentation/screens/payment_modes/edit_payment_mode_screen.dart';
 import '../../presentation/screens/payment_modes/payment_modes_list_screen.dart';
 import '../../presentation/screens/reports/export_screen.dart';
 import '../../presentation/screens/search/search_screen.dart';
+import '../../presentation/screens/settings/settings_screen.dart';
 import '../../presentation/screens/transactions/add_transaction_screen.dart';
 import '../../presentation/screens/transactions/edit_transaction_screen.dart';
 import '../../presentation/screens/transactions/transaction_detail_screen.dart';
 import '../../presentation/screens/transactions/transactions_list_screen.dart';
+
+final _booksNavigatorKey = GlobalKey<NavigatorState>();
+final _settingsNavigatorKey = GlobalKey<NavigatorState>();
 
 class AppRouter {
   static const String login = '/login';
@@ -43,6 +48,8 @@ class AppRouter {
   static const String bookPaymentModes = '/book/:bookId/payment-modes';
   static const String bookContacts = '/book/:bookId/contacts';
   static const String bookReports = '/book/:bookId/reports';
+
+  static const String settings = '/settings';
 
   static GoRouter createRouter({
     required AuthProvider authProvider,
@@ -73,15 +80,37 @@ class AppRouter {
           builder: (context, state) => const PinSetupScreen(),
         ),
 
-        // Books list (main entry point)
-        GoRoute(
-          path: books,
-          builder: (context, state) => BooksListScreen(userId: userId ?? ''),
-          routes: [
-            GoRoute(
-              path: 'create',
-              builder: (context, state) =>
-                  CreateBookScreen(userId: userId ?? ''),
+        // Home Shell
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, navigationShell) {
+            return HomeShell(navigationShell: navigationShell);
+          },
+          branches: [
+            StatefulShellBranch(
+              navigatorKey: _booksNavigatorKey,
+              routes: [
+                GoRoute(
+                  path: books,
+                  builder: (context, state) =>
+                      BooksListScreen(userId: userId ?? ''),
+                  routes: [
+                    GoRoute(
+                      path: 'create',
+                      builder: (context, state) =>
+                          CreateBookScreen(userId: userId ?? ''),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            StatefulShellBranch(
+              navigatorKey: _settingsNavigatorKey,
+              routes: [
+                GoRoute(
+                  path: settings,
+                  builder: (context, state) => const SettingsScreen(),
+                ),
+              ],
             ),
           ],
         ),

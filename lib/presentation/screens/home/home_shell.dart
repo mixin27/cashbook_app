@@ -1,57 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../providers/auth_provider.dart';
+class HomeShell extends StatelessWidget {
+  final StatefulNavigationShell navigationShell;
 
-class HomeShell extends StatefulWidget {
-  final Widget child;
-  final String userId;
-  final AuthProvider authProvider;
-
-  const HomeShell({
-    super.key,
-    required this.child,
-    required this.userId,
-    required this.authProvider,
-  });
-
-  @override
-  State<HomeShell> createState() => _HomeShellState();
-}
-
-class _HomeShellState extends State<HomeShell> {
-  int _selectedIndex = 0;
-
-  void _onItemTapped(int index) {
-    setState(() {
-      _selectedIndex = index;
-    });
-
-    switch (index) {
-      case 0:
-        context.go('/');
-        break;
-      case 1:
-        context.go('/settings');
-        break;
-    }
-  }
+  const HomeShell({super.key, required this.navigationShell});
 
   @override
   Widget build(BuildContext context) {
-    // Determine current index based on route
-    final location = GoRouterState.of(context).uri.path;
-    if (location.startsWith('/settings')) {
-      _selectedIndex = 1;
-    } else {
-      _selectedIndex = 0;
-    }
-
     return Scaffold(
-      body: widget.child,
+      body: navigationShell,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: _onItemTapped,
+        selectedIndex: navigationShell.currentIndex,
+        onDestinationSelected: (index) {
+          navigationShell.goBranch(
+            index,
+            initialLocation: index == navigationShell.currentIndex,
+          );
+        },
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.book_outlined),

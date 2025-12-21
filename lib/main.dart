@@ -104,7 +104,7 @@ class MyApp extends StatelessWidget {
             darkTheme: AppTheme.darkTheme,
             themeMode: themeProvider.themeMode,
             routerConfig: AppRouter.createRouter(
-            authProvider: authProvider,
+              authProvider: authProvider,
               isAuthenticated: authProvider.isAuthenticated,
               userId: authProvider.currentUser?.id,
             ),

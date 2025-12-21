@@ -48,31 +48,33 @@ class _SearchScreenState extends State<SearchScreen> {
         repository: context.read<SearchRepository>(),
         bookId: widget.bookId,
       ),
-      child: Scaffold(
-        appBar: AppBar(
-          title: TextField(
-            controller: _searchController,
-            focusNode: _focusNode,
-            decoration: const InputDecoration(
-              hintText: 'Search transactions, contacts...',
-              border: InputBorder.none,
-            ),
-            onChanged: (value) {
-              context.read<SearchViewModel>().search(value);
-            },
-          ),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.clear),
-              onPressed: () {
-                _searchController.clear();
-                context.read<SearchViewModel>().clear();
+      builder: (context, child) {
+        return Scaffold(
+          appBar: AppBar(
+            title: TextField(
+              controller: _searchController,
+              focusNode: _focusNode,
+              decoration: const InputDecoration(
+                hintText: 'Search transactions, contacts...',
+                border: InputBorder.none,
+              ),
+              onChanged: (value) {
+                context.read<SearchViewModel>().search(value);
               },
             ),
-          ],
-        ),
-        body: const _SearchBody(),
-      ),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.clear),
+                onPressed: () {
+                  _searchController.clear();
+                  context.read<SearchViewModel>().clear();
+                },
+              ),
+            ],
+          ),
+          body: const _SearchBody(),
+        );
+      },
     );
   }
 }

@@ -88,7 +88,9 @@ class _BookShellState extends State<BookShell> {
           IconButton(
             icon: const Icon(Icons.search),
             onPressed: () {
-              context.go('/book/${widget.bookId}/search'); // Navigate to search
+              context.push(
+                '/book/${widget.bookId}/search',
+              ); // Navigate to search
             },
           ),
           IconButton(
