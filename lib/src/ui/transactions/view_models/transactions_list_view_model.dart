@@ -38,7 +38,14 @@ class TransactionsListViewModel extends ChangeNotifier {
           bookId: bookId,
           query: _searchQuery,
         ),
-      ).asyncMap((transactions) => _applyFiltersAndSort(transactions));
+      ).asyncMap((result) {
+        // Unwrap the Result and apply filters
+        if (result case Ok(value: final transactions)) {
+          return _applyFiltersAndSort(transactions);
+        }
+        // If error, return empty list
+        return Future.value(<TransactionWithDetails>[]);
+      });
     }
 
     // Apply repository filters

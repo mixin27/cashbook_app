@@ -143,7 +143,8 @@ class _CategoriesListScreenState extends State<CategoriesListScreen> {
   }
 
   void _navigateToEditCategory(CategoryModel category) {
-    context.push('/books/${widget.bookId}/categories/${category.id}/edit');
+    // context.push('/books/${widget.bookId}/categories/${category.id}/edit');
+    context.push('/books/${category.bookId}/categories/${category.id}');
   }
 
   Future<void> _deleteCategory(CategoryModel category) async {

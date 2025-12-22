@@ -72,7 +72,9 @@ class _ContactDetailView extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.edit),
             onPressed: () {
-              context.go('/book/${contact.bookId}/contacts/${contact.id}/edit');
+              context.push(
+                '/books/${contact.bookId}/contacts/${contact.id}/edit',
+              );
             },
           ),
           IconButton(
@@ -412,7 +414,7 @@ class _ContactDetailView extends StatelessWidget {
     if (confirmed == true && context.mounted) {
       await viewModel.deleteContactCommand.execute();
       if (viewModel.deleteContactCommand.completed && context.mounted) {
-        context.go('/book/${contact.bookId}/contacts');
+        context.pop();
       } else if (viewModel.deleteContactCommand.error && context.mounted) {
         final result = viewModel.deleteContactCommand.result;
         final error = result is res.Error ? result.error : 'Unknown error';

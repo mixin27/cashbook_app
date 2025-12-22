@@ -6,6 +6,7 @@ import '../../../config/constants/app_constants.dart';
 import '../../../data/transactions/repositories/transactions_repository.dart';
 import '../../../utils/command.dart';
 import '../../../utils/date_formatter.dart';
+import '../../../utils/result.dart' as res;
 import '../../core/theme/app_theme.dart';
 import '../view_models/transaction_detail_view_model.dart';
 
@@ -360,7 +361,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   void _editTransaction() {
     final transaction = _viewModel.transaction;
     if (transaction != null) {
-      context.goNamed(
+      context.pushNamed(
         'transaction-edit',
         pathParameters: {
           'bookId': transaction.transaction.bookId,
@@ -394,8 +395,18 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       ),
     );
 
-    if (confirmed == true) {
-      _viewModel.deleteTransactionCommand.execute();
+    if (confirmed == true && mounted) {
+      await _viewModel.deleteTransactionCommand.execute();
+      if (_viewModel.deleteTransactionCommand.completed && mounted) {
+        context.pop();
+      } else if (_viewModel.deleteTransactionCommand.error && mounted) {
+        final result = _viewModel.deleteTransactionCommand.result;
+        final error = result is res.Error ? result.error : 'Unknown error';
+
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $error')));
+      }
     }
   }
 }

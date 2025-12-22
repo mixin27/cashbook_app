@@ -4,7 +4,10 @@ import 'package:logging/logging.dart';
 import '../../../config/constants/app_constants.dart';
 import '../../../utils/result.dart';
 import '../../../utils/uuid_generator.dart';
+import '../../contacts/models/contact_model.dart';
 import '../../database/app_database.dart';
+import '../../payment_methods/models/payment_mode_model.dart';
+import '../../transactions/models/transaction_model.dart';
 import '../models/category_model.dart';
 
 class CategoriesRepository {
@@ -265,6 +268,98 @@ class CategoriesRepository {
       );
     } catch (e) {
       _log.severe('Error getting category stats', e);
+      return Result.error(Exception(e.toString()));
+    }
+  }
+
+  // Get transactions for a category
+  Future<Result<List<TransactionWithDetails>>> getCategoryTransactions(
+    String categoryId,
+  ) async {
+    try {
+      final query =
+          _database.select(_database.transactions).join([
+              innerJoin(
+                _database.categories,
+                _database.categories.id.equalsExp(
+                  _database.transactions.categoryId,
+                ),
+              ),
+              innerJoin(
+                _database.paymentModes,
+                _database.paymentModes.id.equalsExp(
+                  _database.transactions.paymentModeId,
+                ),
+              ),
+              leftOuterJoin(
+                _database.contacts,
+                _database.contacts.id.equalsExp(
+                  _database.transactions.contactId,
+                ),
+              ),
+            ])
+            ..where(
+              _database.transactions.categoryId.equals(categoryId) &
+                  _database.transactions.deletedAt.isNull(),
+            )
+            ..orderBy([OrderingTerm.desc(_database.transactions.date)]);
+
+      final rows = await query.get();
+
+      final transactions = rows.map((row) {
+        final transaction = row.readTable(_database.transactions);
+        final category = row.readTable(_database.categories);
+        final paymentMode = row.readTable(_database.paymentModes);
+        final contact = row.readTableOrNull(_database.contacts);
+
+        return TransactionWithDetails(
+          transaction: TransactionModel(
+            id: transaction.id,
+            bookId: transaction.bookId,
+            type: transaction.type,
+            amount: transaction.amount,
+            date: transaction.date,
+            description: transaction.description,
+            categoryId: transaction.categoryId,
+            paymentModeId: transaction.paymentModeId,
+            contactId: transaction.contactId,
+            remarks: transaction.remarks,
+            createdAt: transaction.createdAt,
+            updatedAt: transaction.updatedAt,
+            syncStatus: transaction.syncStatus,
+          ),
+          category: CategoryModel(
+            id: category.id,
+            bookId: category.bookId,
+            name: category.name,
+            icon: category.icon,
+            color: category.color,
+            type: category.type,
+            isDefault: category.isDefault,
+          ),
+          paymentMode: PaymentModeModel(
+            id: paymentMode.id,
+            bookId: paymentMode.bookId,
+            name: paymentMode.name,
+            icon: paymentMode.icon,
+            isDefault: paymentMode.isDefault,
+          ),
+          contact: contact != null
+              ? ContactModel(
+                  id: contact.id,
+                  bookId: contact.bookId,
+                  name: contact.name,
+                  phone: contact.phone,
+                  email: contact.email,
+                  address: contact.address,
+                )
+              : null,
+        );
+      }).toList();
+
+      return Result.ok(transactions);
+    } catch (e, stack) {
+      _log.severe('Error getting category transactions', e, stack);
       return Result.error(Exception(e.toString()));
     }
   }

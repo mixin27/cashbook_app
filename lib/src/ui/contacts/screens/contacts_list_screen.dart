@@ -98,7 +98,7 @@ class _ContactsListViewState extends State<_ContactsListView> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          context.go('/books/${viewModel.bookId}/contacts/add');
+          context.push('/books/${viewModel.bookId}/contacts/add');
         },
         child: const Icon(Icons.add),
       ),

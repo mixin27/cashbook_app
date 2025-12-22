@@ -414,7 +414,7 @@ class _TransactionsListViewState extends State<_TransactionsListView> {
               title: const Text('Add Income'),
               onTap: () {
                 context.pop();
-                context.goNamed(
+                context.pushNamed(
                   'transaction-add',
                   pathParameters: {'bookId': bookId},
                   queryParameters: {'type': AppConstants.transactionTypeIncome},
@@ -429,7 +429,7 @@ class _TransactionsListViewState extends State<_TransactionsListView> {
               title: const Text('Add Expense'),
               onTap: () {
                 context.pop();
-                context.goNamed(
+                context.pushNamed(
                   'transaction-add',
                   pathParameters: {'bookId': bookId},
                   queryParameters: {

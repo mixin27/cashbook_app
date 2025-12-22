@@ -37,32 +37,43 @@ class _EditCategoryScreenContentState
     extends State<_EditCategoryScreenContent> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
+  EditCategoryViewModel? _viewModel;
 
   @override
   void initState() {
     super.initState();
     _nameController = TextEditingController();
+  }
 
-    // Listen to ViewModel to update controller when data is loaded
-    final viewModel = context.read<EditCategoryViewModel>();
-    viewModel.addListener(_onViewModelChanged);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    // Store ViewModel reference for safe disposal
+    if (_viewModel == null) {
+      _viewModel = context.read<EditCategoryViewModel>();
+      _viewModel!.addListener(_onViewModelChanged);
+
+      // Set initial value if already loaded
+      if (_viewModel!.name.isNotEmpty) {
+        _nameController.text = _viewModel!.name;
+      }
+    }
   }
 
   void _onViewModelChanged() {
-    final viewModel = context.read<EditCategoryViewModel>();
-    if (_nameController.text != viewModel.name &&
-        !viewModel.loadCategoryCommand.running) {
-      // Only update if text is different and not currently loading (to avoid overwriting user input if they type fast? actually load happens once)
-      // Better: update only if initial load or explicit reset.
-      if (_nameController.text.isEmpty && viewModel.name.isNotEmpty) {
-        _nameController.text = viewModel.name;
-      }
+    if (!mounted || _viewModel == null) return;
+
+    // Update controller when category data is loaded
+    if (_viewModel!.name.isNotEmpty &&
+        _nameController.text != _viewModel!.name) {
+      _nameController.text = _viewModel!.name;
     }
   }
 
   @override
   void dispose() {
-    context.read<EditCategoryViewModel>().removeListener(_onViewModelChanged);
+    _viewModel?.removeListener(_onViewModelChanged);
     _nameController.dispose();
     super.dispose();
   }

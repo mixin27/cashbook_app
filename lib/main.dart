@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
@@ -10,6 +11,8 @@ import 'src/ui/core/theme/theme_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  Logger.root.level = Level.ALL;
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 

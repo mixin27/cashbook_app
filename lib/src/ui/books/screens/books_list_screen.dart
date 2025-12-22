@@ -147,7 +147,7 @@ class BooksListScreen extends StatelessWidget {
   }
 
   void _navigateToCreateBook(BuildContext context) {
-    context.go(Routes.createBook);
+    context.push(Routes.createBook);
   }
 
   void _navigateToBookDetail(BuildContext context, BookModel book) {

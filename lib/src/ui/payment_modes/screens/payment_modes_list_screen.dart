@@ -89,7 +89,7 @@ class _PaymentModesListView extends StatelessWidget {
                       IconButton(
                         icon: const Icon(Icons.edit),
                         onPressed: () {
-                          context.go(
+                          context.push(
                             '/book/${viewModel.bookId}/payment-modes/${mode.id}/edit',
                           );
                         },
@@ -109,7 +109,7 @@ class _PaymentModesListView extends StatelessWidget {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          context.go('/book/${viewModel.bookId}/payment-modes/add');
+          context.push('/book/${viewModel.bookId}/payment-modes/add');
         },
         child: const Icon(Icons.add),
       ),

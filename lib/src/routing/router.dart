@@ -14,6 +14,7 @@ import '../ui/books/screens/create_book_screen.dart';
 import '../ui/books/view_models/books_list_view_model.dart';
 import '../ui/categories/screens/add_category_screen.dart';
 import '../ui/categories/screens/categories_list_screen.dart';
+import '../ui/categories/screens/category_detail_screen.dart';
 import '../ui/categories/screens/edit_category_screen.dart';
 import '../ui/contacts/screens/contact_detail_screen.dart';
 import '../ui/contacts/screens/contacts_list_screen.dart';
@@ -131,32 +132,23 @@ GoRouter router(AuthRepository authRepository) {
             },
           ),
           GoRoute(
-            path: ':categoryId/edit',
-            name: 'category-edit',
+            path: ':categoryId',
+            name: 'category-detail',
             builder: (context, state) {
               final categoryId = state.pathParameters['categoryId']!;
-              return EditCategoryScreen(categoryId: categoryId);
+              return CategoryDetailScreen(categoryId: categoryId);
             },
+            routes: [
+              GoRoute(
+                path: 'edit',
+                name: 'category-edit',
+                builder: (context, state) {
+                  final categoryId = state.pathParameters['categoryId']!;
+                  return EditCategoryScreen(categoryId: categoryId);
+                },
+              ),
+            ],
           ),
-          // GoRoute(
-          //   path: ':categoryId',
-          //   name: 'category-detail',
-          //   builder: (context, state) {
-          //     final id = state.pathParameters['bookId']!;
-          //     final categoryId = state.pathParameters['categoryId']!;
-          //     return CategoriesListScreen(bookId: id);
-          //   },
-          //   routes: [
-          //     GoRoute(
-          //       path: 'edit',
-          //       name: 'category-edit',
-          //       builder: (context, state) {
-          //         final categoryId = state.pathParameters['categoryId']!;
-          //         return EditCategoryScreen(categoryId: categoryId);
-          //       },
-          //     ),
-          //   ],
-          // ),
         ],
       ),
 

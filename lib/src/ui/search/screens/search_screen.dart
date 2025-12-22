@@ -9,6 +9,7 @@ import '../../../data/payment_methods/models/payment_mode_model.dart';
 import '../../../data/search/models/search_result.dart';
 import '../../../data/search/repositories/search_repository.dart';
 import '../../../data/transactions/models/transaction_model.dart';
+import '../../../utils/command.dart';
 import '../../../utils/date_formatter.dart';
 import '../view_models/search_view_model.dart';
 
@@ -49,30 +50,42 @@ class _SearchScreenState extends State<SearchScreen> {
         bookId: widget.bookId,
       ),
       builder: (context, child) {
-        return Scaffold(
-          appBar: AppBar(
-            title: TextField(
-              controller: _searchController,
-              focusNode: _focusNode,
-              decoration: const InputDecoration(
-                hintText: 'Search transactions, contacts...',
-                border: InputBorder.none,
+        final viewModel = context.read<SearchViewModel>();
+        return CommandListener(
+          command: viewModel.searchCommand,
+          onError: (error) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Search failed: $error'),
+                backgroundColor: Theme.of(context).colorScheme.error,
               ),
-              onChanged: (value) {
-                context.read<SearchViewModel>().search(value);
-              },
-            ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.clear),
-                onPressed: () {
-                  _searchController.clear();
-                  context.read<SearchViewModel>().clear();
+            );
+          },
+          child: Scaffold(
+            appBar: AppBar(
+              title: TextField(
+                controller: _searchController,
+                focusNode: _focusNode,
+                decoration: const InputDecoration(
+                  hintText: 'Search transactions, contacts...',
+                  border: InputBorder.none,
+                ),
+                onChanged: (value) {
+                  context.read<SearchViewModel>().search(value);
                 },
               ),
-            ],
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.clear),
+                  onPressed: () {
+                    _searchController.clear();
+                    context.read<SearchViewModel>().clear();
+                  },
+                ),
+              ],
+            ),
+            body: const _SearchBody(),
           ),
-          body: const _SearchBody(),
         );
       },
     );
@@ -107,7 +120,7 @@ class _SearchBody extends StatelessWidget {
       );
     }
 
-    if (viewModel.isSearching) {
+    if (viewModel.searchCommand.running) {
       return const Center(child: CircularProgressIndicator());
     }
 
@@ -379,7 +392,7 @@ class _CategoryResultItem extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         onTap: () {
-          // context.push('/books/${category.bookId}/categories/${category.id}');
+          context.push('/books/${category.bookId}/categories/${category.id}');
         },
         leading: CircleAvatar(
           backgroundColor: Color(category.color).withValues(alpha: 0.2),

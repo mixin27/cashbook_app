@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../data/contacts/models/contact_model.dart';
 import '../../../data/contacts/repositories/contacts_repository.dart';
 import '../../../utils/result.dart';
+import '../../../utils/result.dart' as res;
 import '../view_models/edit_contact_view_model.dart';
 
 class EditContactScreen extends StatelessWidget {
@@ -131,8 +132,8 @@ class _EditContactScreenContentState extends State<_EditContactScreenContent> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         // Only pop if we are still mounted
         if (mounted) {
-          viewModel.saveContactCommand.clearResult();
           context.pop();
+          viewModel.saveContactCommand.clearResult();
         }
       });
     }
@@ -211,9 +212,25 @@ class _EditContactScreenContentState extends State<_EditContactScreenContent> {
                   FilledButton(
                     onPressed: viewModel.saveContactCommand.running
                         ? null
-                        : () {
+                        : () async {
                             if (_formKey.currentState!.validate()) {
-                              viewModel.saveContactCommand.execute();
+                              await viewModel.saveContactCommand.execute();
+
+                              if (!context.mounted) return;
+
+                              if (viewModel.saveContactCommand.completed) {
+                                Navigator.pop(context, true);
+                              } else if (viewModel.saveContactCommand.result
+                                  case res.Error(error: final error)) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Failed to save: $error'),
+                                    backgroundColor: Theme.of(
+                                      context,
+                                    ).colorScheme.error,
+                                  ),
+                                );
+                              }
                             }
                           },
                     child: viewModel.saveContactCommand.running
