@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 
 class CategoryPieChart extends StatefulWidget {
   final String title;
@@ -112,7 +113,9 @@ class CategoryPieChartState extends State<CategoryPieChart> {
                                     '${entry.value.toStringAsFixed(2)} (${percentage.toStringAsFixed(1)}%)',
                                     style: TextStyle(
                                       fontSize: 10,
-                                      color: Colors.grey[600],
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ],
@@ -131,7 +134,10 @@ class CategoryPieChartState extends State<CategoryPieChart> {
               Center(
                 child: Text(
                   '+${sortedEntries.length - 5} more categories',
-                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],
@@ -168,32 +174,6 @@ class CategoryPieChartState extends State<CategoryPieChart> {
   }
 
   Color _getColor(int index) {
-    final colors = widget.isExpense
-        ? [
-            Colors.red.shade400,
-            Colors.red.shade300,
-            Colors.red.shade200,
-            Colors.red.shade100,
-            Colors.orange.shade400,
-            Colors.orange.shade300,
-            Colors.orange.shade200,
-            Colors.deepOrange.shade400,
-            Colors.deepOrange.shade300,
-            Colors.pink.shade300,
-          ]
-        : [
-            Colors.green.shade400,
-            Colors.green.shade300,
-            Colors.green.shade200,
-            Colors.lightGreen.shade400,
-            Colors.lightGreen.shade300,
-            Colors.teal.shade400,
-            Colors.teal.shade300,
-            Colors.cyan.shade400,
-            Colors.cyan.shade300,
-            Colors.blue.shade300,
-          ];
-
-    return colors[index % colors.length];
+    return AppTheme.chartColors[index % AppTheme.chartColors.length];
   }
 }

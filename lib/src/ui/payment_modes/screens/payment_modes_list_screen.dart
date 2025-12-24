@@ -6,6 +6,7 @@ import '../../../data/payment_methods/models/payment_mode_model.dart';
 import '../../../data/payment_methods/repositories/payment_modes_repository.dart';
 import '../../../utils/result.dart' as res;
 import '../view_models/payment_modes_list_view_model.dart';
+import '../../core/theme/app_theme.dart';
 
 class PaymentModesListScreen extends StatelessWidget {
   final String bookId;
@@ -53,7 +54,7 @@ class _PaymentModesListView extends StatelessWidget {
                   Icon(
                     Icons.payment_outlined,
                     size: 64,
-                    color: Colors.grey[400],
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -158,7 +159,9 @@ class _PaymentModesListView extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.expenseColor,
+            ),
             child: const Text('Delete'),
           ),
         ],

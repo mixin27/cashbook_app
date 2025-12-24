@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../config/constants/app_constants.dart';
 import '../../../../data/transactions/models/transaction_model.dart';
 import '../../../../utils/date_formatter.dart';
+import '../../theme/app_theme.dart';
 
 class TransactionCardCompact extends StatelessWidget {
   final TransactionWithDetails transaction;
@@ -22,7 +23,7 @@ class TransactionCardCompact extends StatelessWidget {
   Widget build(BuildContext context) {
     final isIncome =
         transaction.transaction.type == AppConstants.transactionTypeIncome;
-    final color = isIncome ? Colors.green : Colors.red;
+    final color = isIncome ? AppTheme.incomeColor : AppTheme.expenseColor;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -70,7 +71,9 @@ class TransactionCardCompact extends StatelessWidget {
                             transaction.category.name,
                             style: TextStyle(
                               fontSize: 13,
-                              color: Colors.grey[600],
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -80,14 +83,20 @@ class TransactionCardCompact extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: Text(
                             '•',
-                            style: TextStyle(color: Colors.grey[600]),
+                            style: TextStyle(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
                         Text(
                           DateFormatter.format(transaction.transaction.date),
                           style: TextStyle(
                             fontSize: 13,
-                            color: Colors.grey[600],
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -107,7 +116,9 @@ class TransactionCardCompact extends StatelessWidget {
                             transaction.paymentMode.name,
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.grey[600],
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -120,7 +131,9 @@ class TransactionCardCompact extends StatelessWidget {
                               '•',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.grey[600],
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ),
@@ -129,7 +142,9 @@ class TransactionCardCompact extends StatelessWidget {
                               transaction.contact!.name,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.grey[600],
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -164,13 +179,15 @@ class TransactionCardCompact extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.grey[200],
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(4),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.note,
                         size: 12,
-                        color: Colors.grey,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                 ],
@@ -201,7 +218,7 @@ class TransactionCardTwoLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final isIncome =
         transaction.transaction.type == AppConstants.transactionTypeIncome;
-    final color = isIncome ? Colors.green : Colors.red;
+    final color = isIncome ? AppTheme.incomeColor : AppTheme.expenseColor;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -243,7 +260,9 @@ class TransactionCardTwoLine extends StatelessWidget {
                           transaction.category.name,
                           style: TextStyle(
                             fontSize: 13,
-                            color: Colors.grey[600],
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -267,11 +286,18 @@ class TransactionCardTwoLine extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Icon(Icons.calendar_today, size: 12, color: Colors.grey[500]),
+                  Icon(
+                    Icons.calendar_today,
+                    size: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     DateFormatter.format(transaction.transaction.date),
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Text(
@@ -282,19 +308,29 @@ class TransactionCardTwoLine extends StatelessWidget {
                   Flexible(
                     child: Text(
                       transaction.paymentMode.name,
-                      style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   if (transaction.contact != null) ...[
                     const SizedBox(width: 12),
-                    Icon(Icons.person, size: 12, color: Colors.grey[500]),
+                    Icon(
+                      Icons.person,
+                      size: 12,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
                         transaction.contact!.name,
-                        style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -335,7 +371,7 @@ class _TransactionCardExpandableState extends State<TransactionCardExpandable> {
     final isIncome =
         widget.transaction.transaction.type ==
         AppConstants.transactionTypeIncome;
-    final color = isIncome ? Colors.green : Colors.red;
+    final color = isIncome ? AppTheme.incomeColor : AppTheme.expenseColor;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -381,7 +417,9 @@ class _TransactionCardExpandableState extends State<TransactionCardExpandable> {
                                 widget.transaction.category.name,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: Colors.grey[600],
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -393,7 +431,11 @@ class _TransactionCardExpandableState extends State<TransactionCardExpandable> {
                               ),
                               child: Text(
                                 '•',
-                                style: TextStyle(color: Colors.grey[600]),
+                                style: TextStyle(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                             Text(
@@ -402,7 +444,9 @@ class _TransactionCardExpandableState extends State<TransactionCardExpandable> {
                               ),
                               style: TextStyle(
                                 fontSize: 13,
-                                color: Colors.grey[600],
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -499,7 +543,11 @@ class _DetailRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 16, color: Colors.grey[600]),
+        Icon(
+          icon,
+          size: 16,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
         const SizedBox(width: 8),
         Expanded(
           child: Column(
@@ -509,7 +557,7 @@ class _DetailRow extends StatelessWidget {
                 label,
                 style: TextStyle(
                   fontSize: 11,
-                  color: Colors.grey[500],
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -547,7 +595,7 @@ class TransactionCardMaterial3 extends StatelessWidget {
   Widget build(BuildContext context) {
     final isIncome =
         transaction.transaction.type == AppConstants.transactionTypeIncome;
-    final color = isIncome ? Colors.green : Colors.red;
+    final color = isIncome ? AppTheme.incomeColor : AppTheme.expenseColor;
     final colorScheme = Theme.of(context).colorScheme;
 
     return Card(

@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
 
 import '../view_models/book_dashboard_view_model.dart';
 
@@ -39,7 +40,12 @@ class TransactionChart extends StatelessWidget {
                     drawVerticalLine: false,
                     horizontalInterval: _calculateInterval(),
                     getDrawingHorizontalLine: (value) {
-                      return FlLine(color: Colors.grey[300], strokeWidth: 1);
+                      return FlLine(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHighest,
+                        strokeWidth: 1,
+                      );
                     },
                   ),
                   titlesData: FlTitlesData(
@@ -88,26 +94,26 @@ class TransactionChart extends StatelessWidget {
                     LineChartBarData(
                       spots: _generateSpots(true),
                       isCurved: true,
-                      color: Colors.green,
+                      color: AppTheme.incomeColor,
                       barWidth: 3,
                       isStrokeCapRound: true,
                       dotData: const FlDotData(show: false),
                       belowBarData: BarAreaData(
                         show: true,
-                        color: Colors.green.withValues(alpha: 0.1),
+                        color: AppTheme.incomeColor.withValues(alpha: 0.1),
                       ),
                     ),
                     // Expense line
                     LineChartBarData(
                       spots: _generateSpots(false),
                       isCurved: true,
-                      color: Colors.red,
+                      color: AppTheme.expenseColor,
                       barWidth: 3,
                       isStrokeCapRound: true,
                       dotData: const FlDotData(show: false),
                       belowBarData: BarAreaData(
                         show: true,
-                        color: Colors.red.withValues(alpha: 0.1),
+                        color: AppTheme.expenseColor.withValues(alpha: 0.1),
                       ),
                     ),
                   ],
@@ -119,7 +125,9 @@ class TransactionChart extends StatelessWidget {
                           return LineTooltipItem(
                             '${isIncome ? 'Income' : 'Expense'}\n${spot.y.toStringAsFixed(2)}',
                             TextStyle(
-                              color: isIncome ? Colors.green : Colors.red,
+                              color: isIncome
+                                  ? AppTheme.incomeColor
+                                  : AppTheme.expenseColor,
                               fontWeight: FontWeight.bold,
                             ),
                           );
@@ -134,9 +142,9 @@ class TransactionChart extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _LegendItem(color: Colors.green, label: 'Income'),
+                _LegendItem(color: AppTheme.incomeColor, label: 'Income'),
                 const SizedBox(width: 24),
-                _LegendItem(color: Colors.red, label: 'Expense'),
+                _LegendItem(color: AppTheme.expenseColor, label: 'Expense'),
               ],
             ),
           ],

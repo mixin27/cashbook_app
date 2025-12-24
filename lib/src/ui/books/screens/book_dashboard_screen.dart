@@ -10,6 +10,7 @@ import '../widgets/category_pie_chart.dart';
 import '../widgets/date_range_selector.dart';
 import '../widgets/quick_actions.dart';
 import '../widgets/transaction_chart.dart';
+import '../../core/theme/app_theme.dart';
 
 class BookDashboardScreen extends StatelessWidget {
   final String bookId;
@@ -53,7 +54,11 @@ class _DashboardView extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: Colors.red),
+              Icon(
+                Icons.error_outline,
+                size: 48,
+                color: Theme.of(context).colorScheme.error,
+              ),
               const SizedBox(height: 16),
               Text(viewModel.error!),
               const SizedBox(height: 16),
@@ -154,7 +159,7 @@ class _SummaryCards extends StatelessWidget {
                 title: 'Income',
                 amount: stats?.totalIncome ?? 0,
                 icon: Icons.arrow_downward,
-                color: Colors.green,
+                color: AppTheme.incomeColor,
                 count: stats?.incomeCount ?? 0,
               ),
             ),
@@ -164,7 +169,7 @@ class _SummaryCards extends StatelessWidget {
                 title: 'Expense',
                 amount: stats?.totalExpense ?? 0,
                 icon: Icons.arrow_upward,
-                color: Colors.red,
+                color: AppTheme.expenseColor,
                 count: stats?.expenseCount ?? 0,
               ),
             ),
@@ -180,14 +185,20 @@ class _SummaryCards extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Balance',
-                      style: TextStyle(fontSize: 14, color: Colors.grey),
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       '${stats?.totalTransactions ?? 0} transactions',
-                      style: const TextStyle(fontSize: 12, color: Colors.grey),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -197,8 +208,8 @@ class _SummaryCards extends StatelessWidget {
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
                     color: (stats?.balance ?? 0) >= 0
-                        ? Colors.green
-                        : Colors.red,
+                        ? AppTheme.incomeColor
+                        : AppTheme.expenseColor,
                   ),
                 ),
               ],
@@ -239,7 +250,10 @@ class _SummaryCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               title,
-              style: TextStyle(fontSize: 12, color: Colors.grey[700]),
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
@@ -253,7 +267,10 @@ class _SummaryCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               '$count entries',
-              style: TextStyle(fontSize: 11, color: Colors.grey[600]),
+              style: TextStyle(
+                fontSize: 11,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -294,18 +311,18 @@ class _RecentTransactions extends StatelessWidget {
           ),
           const Divider(height: 1),
           if (transactions.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(32),
+            Padding(
+              padding: const EdgeInsets.all(32),
               child: Center(
                 child: Column(
                   children: [
                     Icon(
                       Icons.receipt_long_outlined,
                       size: 48,
-                      color: Colors.grey,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
-                    SizedBox(height: 8),
-                    Text('No transactions yet'),
+                    const SizedBox(height: 8),
+                    const Text('No transactions yet'),
                   ],
                 ),
               ),

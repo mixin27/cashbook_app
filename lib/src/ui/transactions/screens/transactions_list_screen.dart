@@ -10,6 +10,7 @@ import '../../../domain/models/transaction/transaction_filter.dart';
 import '../../core/ui/transaction/transaction_cards.dart';
 import '../../core/ui/transaction/transaction_filter_bottom_sheet.dart';
 import '../view_models/transactions_list_view_model.dart';
+import '../../core/theme/app_theme.dart';
 
 class TransactionsListScreen extends StatelessWidget {
   final String bookId;
@@ -209,10 +210,10 @@ class _TransactionsListViewState extends State<_TransactionsListView> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.error_outline,
                           size: 48,
-                          color: Colors.red,
+                          color: Theme.of(context).colorScheme.error,
                         ),
                         const SizedBox(height: 16),
                         Text('Error: ${snapshot.error}'),
@@ -233,7 +234,7 @@ class _TransactionsListViewState extends State<_TransactionsListView> {
                               ? Icons.search_off
                               : Icons.receipt_long_outlined,
                           size: 64,
-                          color: Colors.grey[400],
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                         const SizedBox(height: 16),
                         Text(
@@ -247,7 +248,11 @@ class _TransactionsListViewState extends State<_TransactionsListView> {
                           _isSearching || viewModel.filters.hasActiveFilters
                               ? 'Try adjusting your filters'
                               : 'Tap + to add a transaction',
-                          style: TextStyle(color: Colors.grey[600]),
+                          style: TextStyle(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
@@ -280,29 +285,33 @@ class _TransactionsListViewState extends State<_TransactionsListView> {
                               _SummaryItem(
                                 label: 'Income',
                                 amount: summary['income']!,
-                                color: Colors.green,
+                                color: AppTheme.incomeColor,
                               ),
                               Container(
                                 width: 1,
                                 height: 40,
-                                color: Colors.grey[300],
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerHighest,
                               ),
                               _SummaryItem(
                                 label: 'Expense',
                                 amount: summary['expense']!,
-                                color: Colors.red,
+                                color: AppTheme.expenseColor,
                               ),
                               Container(
                                 width: 1,
                                 height: 40,
-                                color: Colors.grey[300],
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerHighest,
                               ),
                               _SummaryItem(
                                 label: 'Balance',
                                 amount: summary['balance']!,
                                 color: summary['balance']! >= 0
-                                    ? Colors.green
-                                    : Colors.red,
+                                    ? AppTheme.incomeColor
+                                    : AppTheme.expenseColor,
                               ),
                             ],
                           ),
@@ -318,7 +327,9 @@ class _TransactionsListViewState extends State<_TransactionsListView> {
                           Text(
                             '${transactions.length} transactions',
                             style: TextStyle(
-                              color: Colors.grey[600],
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                               fontSize: 14,
                             ),
                           ),
@@ -326,7 +337,9 @@ class _TransactionsListViewState extends State<_TransactionsListView> {
                           Text(
                             _getSortLabel(viewModel.filters.sortBy),
                             style: TextStyle(
-                              color: Colors.grey[600],
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                               fontSize: 14,
                             ),
                           ),
@@ -335,7 +348,9 @@ class _TransactionsListViewState extends State<_TransactionsListView> {
                                 ? Icons.arrow_downward
                                 : Icons.arrow_upward,
                             size: 16,
-                            color: Colors.grey[600],
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                         ],
                       ),
@@ -408,7 +423,7 @@ class _TransactionsListViewState extends State<_TransactionsListView> {
           children: [
             ListTile(
               leading: const CircleAvatar(
-                backgroundColor: Colors.green,
+                backgroundColor: AppTheme.incomeColor,
                 child: Icon(Icons.add, color: Colors.white),
               ),
               title: const Text('Add Income'),
@@ -423,7 +438,7 @@ class _TransactionsListViewState extends State<_TransactionsListView> {
             ),
             ListTile(
               leading: const CircleAvatar(
-                backgroundColor: Colors.red,
+                backgroundColor: AppTheme.expenseColor,
                 child: Icon(Icons.remove, color: Colors.white),
               ),
               title: const Text('Add Expense'),

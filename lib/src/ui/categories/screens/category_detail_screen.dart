@@ -7,6 +7,7 @@ import '../../../data/categories/repositories/category_repository.dart';
 import '../../../utils/command.dart';
 import '../../../utils/date_formatter.dart';
 import '../view_models/category_detail_view_model.dart';
+import '../../core/theme/app_theme.dart';
 
 class CategoryDetailScreen extends StatefulWidget {
   final String categoryId;
@@ -240,7 +241,9 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                             Icon(
                               Icons.receipt_long_outlined,
                               size: 64,
-                              color: Colors.grey[400],
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                             ),
                             const SizedBox(height: 16),
                             Text(
@@ -250,7 +253,11 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                             const SizedBox(height: 8),
                             Text(
                               'Transactions using this category will appear here',
-                              style: TextStyle(color: Colors.grey[600]),
+                              style: TextStyle(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
                               textAlign: TextAlign.center,
                             ),
                           ],
@@ -274,8 +281,10 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                               backgroundColor:
                                   item.transaction.type ==
                                       AppConstants.transactionTypeIncome
-                                  ? Colors.green.withValues(alpha: 0.2)
-                                  : Colors.red.withValues(alpha: 0.2),
+                                  ? AppTheme.incomeColor.withValues(alpha: 0.2)
+                                  : AppTheme.expenseColor.withValues(
+                                      alpha: 0.2,
+                                    ),
                               child: Text(
                                 item.category.icon,
                                 style: const TextStyle(fontSize: 20),
@@ -292,8 +301,8 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                                 color:
                                     item.transaction.type ==
                                         AppConstants.transactionTypeIncome
-                                    ? Colors.green
-                                    : Colors.red,
+                                    ? AppTheme.incomeColor
+                                    : AppTheme.expenseColor,
                               ),
                             ),
                             onTap: () {
@@ -407,9 +416,9 @@ class _StatCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   title,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
