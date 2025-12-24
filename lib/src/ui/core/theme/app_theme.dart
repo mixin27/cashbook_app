@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 class AppTheme {
   // Primary color seed
-  static const Color primaryColor = Color(0xFF6750A4);
+  static const Color primaryColor = Color(0xFF10b981);
 
   // Light Theme
   static ThemeData lightTheme = ThemeData(
@@ -35,7 +35,7 @@ class AppTheme {
   static ThemeData darkTheme = ThemeData(
     useMaterial3: true,
     colorScheme: ColorScheme.fromSeed(
-      seedColor: primaryColor,
+      seedColor: Color(0xFF059669),
       brightness: Brightness.dark,
     ),
     appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
